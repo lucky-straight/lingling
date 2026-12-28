@@ -1,9 +1,9 @@
 #include <cstdint>
-#include "aga/distributed.hpp"
+#include "ling/distributed.hpp"
 
-#include "aga/log.hpp"
+#include "ling/log.hpp"
 
-namespace aga {
+namespace ling {
 
 ParallelConfig plan_parallelism(const DeviceTopology& topo, const ModelConfig& cfg) {
   ParallelConfig pc;
@@ -22,7 +22,7 @@ ParallelConfig plan_parallelism(const DeviceTopology& topo, const ModelConfig& c
   pc.pipeline_parallel = 1;
   pc.world_size = ngpu;
   pc.rank = 0;
-  AGA_INFO("parallel plan: expert_parallel=%d across %d GPUs (%lld experts/GPU)",
+  LING_INFO("parallel plan: expert_parallel=%d across %d GPUs (%lld experts/GPU)",
            pc.expert_parallel, ngpu,
            (long long)(cfg.n_routed_experts / (pc.expert_parallel ? pc.expert_parallel : 1)));
   return pc;
@@ -46,14 +46,14 @@ int Placement::layer_owner(int64_t layer) const {
 // ---------------------------------------------------------------------------
 namespace collective {
 
-#if defined(AGA_NCCL)
+#if defined(LING_NCCL)
 // Real NCCL/MPI implementation would live here (V4). Kept out of the default
 // build so there is zero dependency on GPU networking libraries.
-#error "AGA_NCCL backend not yet implemented — see ROADMAP.md V4"
+#error "LING_NCCL backend not yet implemented — see ROADMAP.md V4"
 #else
 void init(const ParallelConfig& pc) {
   if (pc.is_distributed())
-    AGA_WARN("distributed plan requested but built without NCCL; running single-rank");
+    LING_WARN("distributed plan requested but built without NCCL; running single-rank");
 }
 void all_reduce_sum(float*, size_t) {}
 void broadcast(float*, size_t, int) {}
@@ -63,4 +63,4 @@ bool distributed_available() { return false; }
 #endif
 
 }  // namespace collective
-}  // namespace aga
+}  // namespace ling

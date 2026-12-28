@@ -9,7 +9,7 @@
 #include <initializer_list>
 #include <vector>
 
-namespace aga {
+namespace ling {
 
 class Tensor {
  public:
@@ -50,4 +50,4 @@ class Tensor {
   std::vector<float> data_;
 };
 
-}  // namespace aga
+}  // namespace ling

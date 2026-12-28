@@ -9,10 +9,10 @@
 #include <string>
 #include <vector>
 
-#include "aga/config.hpp"
-#include "aga/device.hpp"
+#include "ling/config.hpp"
+#include "ling/device.hpp"
 
-namespace aga {
+namespace ling {
 
 struct ResourcePlan {
   size_t host_ram = 0;
@@ -42,4 +42,4 @@ struct ResourcePlan {
 ResourcePlan plan_resources(const ModelConfig& cfg, const DeviceTopology& topo,
                             size_t model_disk_bytes, DType expert_dtype = DType::Unknown);
 
-}  // namespace aga
+}  // namespace ling

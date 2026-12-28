@@ -22,10 +22,15 @@ done
 ROOT="$(cd -P "$(dirname "$SOURCE")" && pwd)"
 cd "$ROOT"
 
-RUN="$ROOT/build/aga-run"
-SERVE="$ROOT/build/aga-serve"
+RUN="$ROOT/build/ling-run"
+SERVE="$ROOT/build/ling-serve"
 
 die() { echo "lingling: $*" >&2; exit 1; }
+
+# Settings were AGA_* before the rename to lingling and are LING_* now. Stop on
+# leftovers instead of ignoring them (names only, never values).
+old_env="$(compgen -e | grep '^AGA_' || true)"
+[ -z "$old_env" ] || die "these variables are no longer read, rename them to LING_*: $(echo $old_env)"
 
 ensure_built() {
   if [ ! -x "$RUN" ] || [ ! -x "$SERVE" ]; then
@@ -42,7 +47,7 @@ ensure_built() {
 PYBIN() { [ -x "$ROOT/.venv/bin/python" ] && echo "$ROOT/.venv/bin/python" || echo python3; }
 
 find_bf16() {
-  if [ -n "${AGA_SRC:-}" ]; then echo "$AGA_SRC"; return; fi
+  if [ -n "${LING_SRC:-}" ]; then echo "$LING_SRC"; return; fi
   "$(PYBIN)" "$ROOT/tools/find_inkling.py" 2>/dev/null || true
 }
 
@@ -50,7 +55,7 @@ find_bf16() {
 # path) — all progress goes to stderr.
 quantize_to() {  # $1=out  $2=dtype  $3=bf16src
   local out="$1" dt="$2" src="$3"
-  [ -n "$src" ] && [ -f "$src/config.json" ] || die "need a bf16 checkpoint to quantize (set AGA_SRC or run ./setup.sh)"
+  [ -n "$src" ] && [ -f "$src/config.json" ] || die "need a bf16 checkpoint to quantize (set LING_SRC or run ./setup.sh)"
   echo "lingling: quantizing $src -> $out ($dt). One-time, streaming; this can take a while." >&2
   "$(PYBIN)" -m pip install -q numpy >/dev/null 2>&1 || true
   "$(PYBIN)" "$ROOT/tools/quantize.py" --src "$src" --out "$out" --dtype "$dt" >&2 || die "quantization failed"
@@ -85,7 +90,7 @@ do_build() {
   ensure_built
   local target="${1:-}"; shift || true
   [ -n "$target" ] || die "usage: lingling build <int8|int4|int2|vq2|auto|int4-fse|int8-fse|int2-fse|mixed> [--src DIR] [--prompt TXT] [--d]"
-  local src="${AGA_SRC:-}" calib="" detach=0
+  local src="${LING_SRC:-}" calib="" detach=0
   while [ $# -gt 0 ]; do
     case "$1" in
       --src)        src="$2"; shift 2 ;;
@@ -103,7 +108,7 @@ do_build() {
     local log="$ROOT/build-${target}.log"
     : > "$log"
     local runner; command -v setsid >/dev/null 2>&1 && runner="setsid" || runner="nohup"
-    AGA_SRC="$src" $runner "$ROOT/lingling" build "$target" ${calib:+--prompt "$calib"} \
+    LING_SRC="$src" $runner "$ROOT/lingling" build "$target" ${calib:+--prompt "$calib"} \
       >"$log" 2>&1 </dev/null &
     local pid=$!
     disown "$pid" 2>/dev/null || true
@@ -125,12 +130,12 @@ do_build() {
       fi
       out="$basedir-fse"
       echo "lingling: FSE-packing $basedir -> $out (lossless, ~27% less disk I/O)..." >&2
-      "$ROOT/build/aga-fse-pack" "$basedir" "$out" >&2 || die "fse pack failed"
+      "$ROOT/build/ling-fse-pack" "$basedir" "$out" >&2 || die "fse pack failed"
       echo "lingling: ✓ built $out" >&2
       echo "$out"
       ;;
     mixed)
-      [ -n "$src" ] && [ -f "$src/config.json" ] || die "need a bf16 checkpoint for mixed (set AGA_SRC or run ./setup.sh)"
+      [ -n "$src" ] && [ -f "$src/config.json" ] || die "need a bf16 checkpoint for mixed (set LING_SRC or run ./setup.sh)"
       local base out; base="$(resolve_any_model)"
       [ -n "$base" ] || die "mixed needs an existing checkpoint to calibrate on — build int4 first"
       [ -n "$calib" ] || calib="The quick brown fox jumps over the lazy dog. Explain entropy in one paragraph. Write a Python function that returns the nth Fibonacci number. Traduci in italiano: knowledge is power."
@@ -141,7 +146,7 @@ do_build() {
       out="$ROOT/models/inkling-mixed"
       echo "lingling: building mixed hot(int4)/cold(int2) checkpoint -> $out..." >&2
       "$(PYBIN)" "$ROOT/tools/quantize.py" --src "$src" --out "$out" --mixed \
-        --freq "$ROOT/expert_freq.json" --imatrix "$ROOT/imatrix.json" --hi-frac "${AGA_HI_FRAC:-0.15}" >&2 \
+        --freq "$ROOT/expert_freq.json" --imatrix "$ROOT/imatrix.json" --hi-frac "${LING_HI_FRAC:-0.15}" >&2 \
         || die "mixed quantization failed"
       echo "lingling: ✓ built $out" >&2
       echo "$out"
@@ -187,7 +192,7 @@ do_models() {
   if [ -n "$bf16" ] && [ -f "$bf16/config.json" ]; then
     echo "bf16 source: $bf16" >&2
   else
-    echo "bf16 source: not found (set AGA_SRC=DIR, or 'lingling setup' to download)" >&2
+    echo "bf16 source: not found (set LING_SRC=DIR, or 'lingling setup' to download)" >&2
   fi
 }
 
@@ -219,7 +224,7 @@ resolve_ckpt() {  # $1 = name | path
 }
 
 # `lingling rm NAME` — delete a checkpoint under models/ (name or inkling-NAME),
-# including a leftover .partial from an interrupted build. Confirms unless AGA_YES.
+# including a leftover .partial from an interrupted build. Confirms unless LING_YES.
 do_rm() {
   local t="${1:-}"
   [ -n "$t" ] || die "usage: lingling rm <checkpoint>   (e.g. int4-fse; see 'lingling models')"
@@ -232,7 +237,7 @@ do_rm() {
   done
   [ -n "$dir" ] || die "no checkpoint '$t' under $ROOT/models (see 'lingling models')"
   local sz; sz="$(du -sh "$dir" 2>/dev/null | awk '{print $1}')"
-  if [ "${AGA_YES:-0}" != "1" ]; then
+  if [ "${LING_YES:-0}" != "1" ]; then
     printf "lingling: delete '%s' (%s)? [y/N] " "$dir" "${sz:-?}" >&2
     read -r ans </dev/tty || ans=n
     case "$ans" in y|Y|yes|YES) ;; *) echo "lingling: cancelled" >&2; return 0 ;; esac
@@ -243,15 +248,15 @@ do_rm() {
 
 # Resolve a model dir for a profile if the user didn't pass --model. Each profile
 # has a preferred quantization; if that checkpoint is missing we offer to build it
-# from the bf16 source (auto-yes with AGA_YES=1), else fall back to what exists.
+# from the bf16 source (auto-yes with LING_YES=1), else fall back to what exists.
 #   fullspeed -> int2   balanced -> int4   fullquality -> bf16
 resolve_model() {  # $1 = profile
   local profile="$1"
-  local mixed="${AGA_MIXED:-$ROOT/models/inkling-mixed}"
-  local int2="${AGA_INT2:-$ROOT/models/inkling-int2}"
-  local int4="${AGA_INT4:-$ROOT/models/inkling-int4}"
+  local mixed="${LING_MIXED:-$ROOT/models/inkling-mixed}"
+  local int2="${LING_INT2:-$ROOT/models/inkling-int2}"
+  local int4="${LING_INT4:-$ROOT/models/inkling-int4}"
   # FSE variants (routed experts rANS-compressed, ~27% less disk I/O, lossless).
-  local int4fse="${AGA_INT4_FSE:-$ROOT/models/inkling-int4-fse}"
+  local int4fse="${LING_INT4_FSE:-$ROOT/models/inkling-int4-fse}"
   local want dt order
   case "$profile" in
     # fullspeed prefers a mixed (hot int4 / cold int2) checkpoint for best
@@ -274,7 +279,7 @@ resolve_model() {  # $1 = profile
   # not present -> build it from bf16 if we can
   if [ -n "$bf16" ] && [ -f "$bf16/config.json" ]; then
     local ans="y"
-    if [ "${AGA_YES:-0}" != "1" ]; then
+    if [ "${LING_YES:-0}" != "1" ]; then
       printf "lingling: profile '%s' wants a %s checkpoint (%s) which is missing.\n  Quantize it now from %s? [Y/n] " \
         "$profile" "$dt" "$want" "$bf16" >&2
       read -r ans </dev/tty || ans="y"; ans="${ans:-y}"
@@ -305,9 +310,9 @@ parse_common() {
   done
   [ -n "$MODEL" ] || MODEL="$(resolve_model "$PROFILE")"
   # Apply a saved autotune (active-expert sizing) unless the user set the knobs
-  # explicitly. `lingling autotune` (or `chat autotune`) writes $ROOT/.aga-tune.
-  if [ -f "$ROOT/.aga-tune" ] && [ -z "${AGA_TOPK:-}" ] && [ -z "${AGA_TOPP:-}" ]; then
-    set -a; . "$ROOT/.aga-tune"; set +a
+  # explicitly. `lingling autotune` (or `chat autotune`) writes $ROOT/.ling-tune.
+  if [ -f "$ROOT/.ling-tune" ] && [ -z "${LING_TOPK:-}" ] && [ -z "${LING_TOPP:-}" ]; then
+    set -a; . "$ROOT/.ling-tune"; set +a
   fi
 }
 
@@ -330,10 +335,10 @@ apply_autotune_from_rest() {  # uses PROFILE/MODEL
   [ "$want" = 1 ] || return 0
   [ -n "$size" ] || [ -n "$tgt" ] || tgt=5
   echo "lingling: autotune — sizing active experts before we start..." >&2
-  unset AGA_TOPK AGA_TOPP
-  AGA_TOPK="" AGA_TOPP="" "$RUN" --model "$MODEL" --profile "$PROFILE" --autotune \
-    ${size:+--size "$size"} ${tgt:+--target "$tgt"} --tune-out "$ROOT/.aga-tune" || true
-  set -a; [ -f "$ROOT/.aga-tune" ] && . "$ROOT/.aga-tune"; set +a
+  unset LING_TOPK LING_TOPP
+  LING_TOPK="" LING_TOPP="" "$RUN" --model "$MODEL" --profile "$PROFILE" --autotune \
+    ${size:+--size "$size"} ${tgt:+--target "$tgt"} --tune-out "$ROOT/.ling-tune" || true
+  set -a; [ -f "$ROOT/.ling-tune" ] && . "$ROOT/.ling-tune"; set +a
 }
 
 # Symlink `lingling` onto PATH so `lingling chat fullspeed` works from anywhere.
@@ -353,13 +358,13 @@ cmd="${1:-}"; shift || true
 case "$cmd" in
   chat)
     ensure_built; parse_common "$@"; apply_autotune_from_rest
-    echo "lingling: chat  profile=$PROFILE  model=$MODEL${AGA_TOPK:+  active=top-$AGA_TOPK}" >&2
+    echo "lingling: chat  profile=$PROFILE  model=$MODEL${LING_TOPK:+  active=top-$LING_TOPK}" >&2
     note_quality "$MODEL"
     exec "$RUN" --model "$MODEL" --profile "$PROFILE" --chat ${FILTERED_REST[@]+"${FILTERED_REST[@]}"}
     ;;
   serve)
     ensure_built; parse_common "$@"; apply_autotune_from_rest
-    echo "lingling: serve profile=$PROFILE  model=$MODEL${AGA_TOPK:+  active=top-$AGA_TOPK}" >&2
+    echo "lingling: serve profile=$PROFILE  model=$MODEL${LING_TOPK:+  active=top-$LING_TOPK}" >&2
     note_quality "$MODEL"
     exec "$SERVE" --model "$MODEL" --profile "$PROFILE" ${FILTERED_REST[@]+"${FILTERED_REST[@]}"}
     ;;
@@ -388,19 +393,19 @@ case "$cmd" in
     [ -n "$SIZE" ] || [ -n "$TGT" ] || TGT=5
     if [ "$DETACH" = 1 ]; then
       # Background the (slow, measured) tune so a dropped SSH/VPN can't kill it;
-      # chat/serve pick up .aga-tune once it's written.
+      # chat/serve pick up .ling-tune once it's written.
       log="$ROOT/autotune.log"; : > "$log"
       command -v setsid >/dev/null 2>&1 && runner="setsid" || runner="nohup"
-      AGA_TOPK="" AGA_TOPP="" $runner "$RUN" --model "$MODEL" --profile "$PROFILE" --autotune \
-        ${SIZE:+--size "$SIZE"} ${TGT:+--target "$TGT"} --tune-out "$ROOT/.aga-tune" >"$log" 2>&1 </dev/null &
+      LING_TOPK="" LING_TOPP="" $runner "$RUN" --model "$MODEL" --profile "$PROFILE" --autotune \
+        ${SIZE:+--size "$SIZE"} ${TGT:+--target "$TGT"} --tune-out "$ROOT/.ling-tune" >"$log" 2>&1 </dev/null &
       echo "lingling: autotune running in background (pid $!) — safe to disconnect." >&2
       echo "  progress:  tail -f $log      then chat/serve apply it automatically." >&2
       exit 0
     fi
     echo "lingling: autotune ${SIZE:+size=~${SIZE}B }${TGT:+target=${TGT}tok/s }model=$MODEL" >&2
     # Measure from full precision (ignore any prior saved tune during the sweep).
-    AGA_TOPK="" AGA_TOPP="" exec "$RUN" --model "$MODEL" --profile "$PROFILE" --autotune \
-      ${SIZE:+--size "$SIZE"} ${TGT:+--target "$TGT"} --tune-out "$ROOT/.aga-tune"
+    LING_TOPK="" LING_TOPP="" exec "$RUN" --model "$MODEL" --profile "$PROFILE" --autotune \
+      ${SIZE:+--size "$SIZE"} ${TGT:+--target "$TGT"} --tune-out "$ROOT/.ling-tune"
     ;;
   inspect|viz|heatmap)
     # Visualize MoE expert routing: run a prompt collecting per-expert usage,
@@ -423,7 +428,7 @@ case "$cmd" in
     done
     if [ -z "$FREQ" ]; then
       [ -n "$PROMPT" ] || PROMPT="The history of science is the study of how the natural world has been understood. Explain, step by step, why the sky is blue."
-      FREQ="$(mktemp "${TMPDIR:-/tmp}/aga-freq.XXXXXX")"  # X's must end the template (macOS)
+      FREQ="$(mktemp "${TMPDIR:-/tmp}/ling-freq.XXXXXX")"  # X's must end the template (macOS)
       echo "lingling: inspect — generating $MAXTOK tokens to sample expert routing" >&2
       echo "  (decode is I/O-bound on large models, so this can take a minute; progress below)" >&2
       # Show the engine's prefill/decode progress (stderr) so it's clearly working;
@@ -461,7 +466,7 @@ lingling — run Inkling locally
                   perplexity + prefill/decode tok/s + latency + I/O scorecard.
   lingling autotune [PROFILE] [--target N|--size B] [--d]   size experts/token:
                   --target N tok/s (measured; --d backgrounds it) or --size B for
-                  ~B billion active params (instant). Saved to .aga-tune, applied
+                  ~B billion active params (instant). Saved to .ling-tune, applied
                   automatically by chat/serve.
   lingling chat autotune [--size B|--target N] [--watch]    size active params,
                   then chat — e.g. `chat autotune --size 10` ≈ an Inkling ~10B.
@@ -478,7 +483,7 @@ lingling — run Inkling locally
 
 Logs: hidden by default on a terminal (a spinner shows until the first token).
       Add --verbose (or -v) to any command to see the INFO/resource-plan logs;
-      --quiet (-q) forces them off. AGA_LOG_LEVEL still overrides.
+      --quiet (-q) forces them off. LING_LOG_LEVEL still overrides.
 
 PROFILE (positional): fullspeed (int2/mixed, fits RAM, fastest) |
         balanced (int4, prefers FSE, default) | fullquality (bf16, max precision).
@@ -499,10 +504,10 @@ BUILD TARGET:
 The checkpoint is auto-resolved from the profile; a missing quantized tier is
 built on demand from the bf16 source.
 
-TUNING (env): AGA_TOPK=N run fewer routed experts/token (e.g. 3 → ~20B active,
-        less disk I/O); AGA_TOPP=p adaptive version; AGA_SPEC=1 enable speculative
+TUNING (env): LING_TOPK=N run fewer routed experts/token (e.g. 3 → ~20B active,
+        less disk I/O); LING_TOPP=p adaptive version; LING_SPEC=1 enable speculative
         decoding (off by default; only helps I/O-bound + repetitive text),
-        AGA_SPEC_K=N its draft length; AGA_URING=1 io_uring async reads (opt-in,
+        LING_SPEC_K=N its draft length; LING_URING=1 io_uring async reads (opt-in,
         best on NVMe). Compare with 'lingling evaluate'.
 EOF
     [ -z "$cmd" ] && exit 1 || exit 0

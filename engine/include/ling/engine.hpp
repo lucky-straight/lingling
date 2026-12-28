@@ -10,10 +10,10 @@
 #include <string>
 #include <vector>
 
-#include "aga/config.hpp"
-#include "aga/expert_manager.hpp"
+#include "ling/config.hpp"
+#include "ling/expert_manager.hpp"
 
-namespace aga {
+namespace ling {
 
 class InferenceEngine {
  public:
@@ -75,9 +75,9 @@ class InferenceEngine {
   virtual void dump_imatrix(const std::string& /*path*/) {}
 
   // Loads a model and picks a backend. `device` is "cpu", "cuda", or "auto"
-  // (CUDA if built with -DAGA_CUDA and a GPU is present, else CPU).
+  // (CUDA if built with -DLING_CUDA and a GPU is present, else CPU).
   static std::unique_ptr<InferenceEngine> load(const std::string& model_dir,
                                                const std::string& device = "auto");
 };
 
-}  // namespace aga
+}  // namespace ling

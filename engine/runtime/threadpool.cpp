@@ -1,4 +1,4 @@
-#include "aga/threadpool.hpp"
+#include "ling/threadpool.hpp"
 
 #include <algorithm>
 #include <atomic>
@@ -10,11 +10,11 @@
 #include <thread>
 #include <vector>
 
-namespace aga {
+namespace ling {
 
 int thread_count() {
   static int n = [] {
-    if (const char* e = std::getenv("AGA_THREADS")) {
+    if (const char* e = std::getenv("LING_THREADS")) {
       int v = std::atoi(e);
       if (v > 0) return v;
     }
@@ -122,4 +122,4 @@ void parallel_for(size_t n, const std::function<void(size_t, size_t)>& fn) {
   });
 }
 
-}  // namespace aga
+}  // namespace ling

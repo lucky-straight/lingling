@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """viz.py — visualize Inkling's MoE routing and architecture from the terminal.
 
-Reads a frequency file written by `aga-run --freq-out FILE` (per-(layer,expert)
+Reads a frequency file written by `ling-run --freq-out FILE` (per-(layer,expert)
 selection counts) and renders, in the terminal:
 
   * a NEURAL-NETWORK map      — the model's components (embedding, attention, MoE
@@ -341,7 +341,7 @@ def render_layer_zoom(cfg, freq, layer, vmax):
 
 def main():
     ap = argparse.ArgumentParser(description="visualize Inkling MoE routing + architecture")
-    ap.add_argument("freq", help="frequency JSON from `aga-run --freq-out`")
+    ap.add_argument("freq", help="frequency JSON from `ling-run --freq-out`")
     ap.add_argument("--model", default="", help="model dir (reads config.json)")
     ap.add_argument("--layer", type=int, default=-1, help="zoom a single layer (bar chart)")
     ap.add_argument("--top", type=int, default=12, help="how many hottest experts to list")

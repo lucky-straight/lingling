@@ -75,7 +75,7 @@ from the config + tensor names (see [INKLING.md](INKLING.md)):
 - [x] **Per-expert adaptive int2 codebook** (k-means, seeded from Lloyd-Max) —
       big gains on non-Gaussian tensors, ~free (4 floats/expert).
 - [x] **Mixed precision by expert popularity** (`--mixed`): calibrate usage
-      (`aga-run --freq-out`), keep hot experts int4 + cold tail int2 (`hot_map.json`),
+      (`ling-run --freq-out`), keep hot experts int4 + cold tail int2 (`hot_map.json`),
       slice per-tier at runtime. ~int4 quality at ~int2 size — beats the RAM wall.
 - [x] **Interactive chat REPL** + native `lingling chat|serve|setup|install`
       launcher with positional profiles (`lingling chat fullspeed`).
@@ -83,7 +83,7 @@ from the config + tensor names (see [INKLING.md](INKLING.md)):
       predicted experts into the page cache so their I/O overlaps compute instead
       of stalling the workers on synchronous mmap faults (gives the disk queue depth).
 - [x] **imatrix (activation-aware) quantization** :
-      `aga-run --imatrix-out` collects per-layer activation energy; `quantize.py
+      `ling-run --imatrix-out` collects per-layer activation energy; `quantize.py
       --imatrix` biases the int2 codebook fit toward the columns inference uses.
       Quantize-time only — the runtime format/kernels are unchanged.
 
@@ -93,7 +93,7 @@ from the config + tensor names (see [INKLING.md](INKLING.md)):
       to int8 once per projection and dotted against int4 codes in the integer
       domain (AVX2 `maddubs`, VNNI-ready), zero-point folded out; router weight
       folded into SwiGLU, down accumulated straight into `out` (no serial fold).
-      `AGA_NO_I8ACT` forces the fp32 path, `AGA_NO_SIMD` the scalar dot (A/B).
+      `LING_NO_I8ACT` forces the fp32 path, `LING_NO_SIMD` the scalar dot (A/B).
 - [x] **Shared-expert / routed-load overlap**: the router's picks are handed to the
       background prefetcher immediately, the always-resident shared experts compute
       while the routed experts stream, then routed runs and the two sum.
@@ -103,34 +103,34 @@ from the config + tensor names (see [INKLING.md](INKLING.md)):
       weights). Fast LUT decode at runtime; brute-force quantize is slow at scale
       (experimental — `--dtype auto` never picks it).
 - [x] **Expert-major batched prefill** (`forward_batch` + `moe_batch`): the prompt
-      is prefilled in chunks (`AGA_PREFILL_CHUNK`, default 64); attention runs per
+      is prefilled in chunks (`LING_PREFILL_CHUNK`, default 64); attention runs per
       token (sequence-ordered KV + short-conv), the MoE is computed expert-major —
       each expert's weight rows are read once and reused across all the chunk's
       tokens that routed to it. int4-only (falls back to per-token otherwise);
       verified bit-identical to sequential prefill. Speeds prefill (not decode).
       Chunk size is **hardware-driven** (memory-bounded, clamped 32–512;
-      `AGA_PREFILL_CHUNK` overrides).
+      `LING_PREFILL_CHUNK` overrides).
 - [x] **GPU MoE offload handles the interleaved layout** (`engine/cuda/moe_gpu.cu`):
       `upload_mat` de-interleaves gate/up (and scales/zeros) into dense VRAM via a
       strided `cudaMemcpy2D`, so the VRAM-cached int4 expert store now works on
-      Inkling's fused weights. Automatic when built `-DAGA_CUDA=ON` and a GPU is
-      present (`AGA_GPU=0` disables); validated GPU==CPU. Hot experts stay
+      Inkling's fused weights. Automatic when built `-DLING_CUDA=ON` and a GPU is
+      present (`LING_GPU=0` disables); validated GPU==CPU. Hot experts stay
       VRAM-cached (LRU), so their FFN runs on the GPU and only cold misses re-upload
       over PCIe. Helps int4 (int2/vq2 fall back to CPU); on a small-VRAM card the
       resident set is the limit — it accelerates the hot experts, not a working set
       that won't fit.
-- [x] **Interactive chat REPL** (`lingling chat` / `aga-run --chat`): keeps the
+- [x] **Interactive chat REPL** (`lingling chat` / `ling-run --chat`): keeps the
       KV cache across turns, streams the reply, prints per-turn timing/throughput.
 - [x] **Serving profiles** (`--profile fullspeed|balanced|fullquality`) tuning the
       RAM cache / prefetch; the `lingling` launcher resolves the checkpoint.
 - [x] Skip the lm_head projection during prefill; per-token progress logging.
 - [x] Batched-expert MoE (all active experts in 2 parallel regions/layer) + apply
       `-march=native` to CPU kernels even in CUDA builds (restored AVX vectorization).
-- [x] **AVX2 int4 dot** for the expert hot path (`AGA_NO_SIMD=1` to disable/A-B test).
+- [x] **AVX2 int4 dot** for the expert hot path (`LING_NO_SIMD=1` to disable/A-B test).
 - [x] **Modular GPU offload** of the expert FFN (`engine/cuda/moe_gpu.cu`): a
       VRAM-cached int4 expert store sized from `cudaMemGetInfo` — GPU-agnostic,
       scales from a 12 GB card to an 80 GB one. Registers behind the `moe_backend`
-      seam; automatic on a CUDA build with a GPU (`AGA_GPU=0` disables), interleave-
+      seam; automatic on a CUDA build with a GPU (`LING_GPU=0` disables), interleave-
       aware upload, CPU fallback on any miss/error. (See the compute section above.)
 
 ## Streaming on modest RAM
@@ -143,7 +143,7 @@ whole bank, so you want as many resident as fit + fast streaming for the rest.)
 
 - [x] **Cross-layer pilot prefetch**: approximate the next MoE layer's router on
       the current hidden state and warm its likely experts in the background while
-      the current layer computes — a layer of lead time (`AGA_NO_PILOT` disables).
+      the current layer computes — a layer of lead time (`LING_NO_PILOT` disables).
       Best-effort; never changes output.
 - [x] **I/O telemetry**: decode p50/p90/p99 latency + cold-load tail detector,
       expert hit %, loads/token, GB/MB streamed per token — shows whether decode
@@ -153,14 +153,14 @@ whole bank, so you want as many resident as fit + fast streaming for the rest.)
       per-thread `io_uring` (each read tagged with its buffer, so a buffer is only
       reused once its read completes) — the device sees a deep queue and pipelines
       the reads instead of the serial 1 MiB `pread` loop. Optional + guarded:
-      CMake `find_library(uring)` sets `AGA_HAVE_URING` (Linux only); absent →
-      pread fallback. **OPT-IN at runtime (`AGA_URING=1`)** — a deep queue (up to
+      CMake `find_library(uring)` sets `LING_HAVE_URING` (Linux only); absent →
+      pread fallback. **OPT-IN at runtime (`LING_URING=1`)** — a deep queue (up to
       128 concurrent reads across the prefetch pool) pipelines a fast NVMe but can
       *thrash* a RAID/HDD array vs sequential pread, so pread is the default until
       io_uring is a measured win on the target. Syntax-checked against the liburing
       API; **perf to be validated on the x86 target**. Next: extend to a
       **pread-into-slab** expert cache so the whole expert path drops mmap faults.
-- [x] **FSE (rANS) compression of int4 experts** (`aga-fse-pack`): an order-0 rANS
+- [x] **FSE (rANS) compression of int4 experts** (`ling-fse-pack`): an order-0 rANS
       byte coder losslessly shrinks the routed-expert int4 bytes (~1.37x, near the
       white-nibble entropy floor), so ~27% fewer bytes stream off disk. Experts
       decode into a bounded **slab pool** in the ExpertManager — evicted
@@ -206,11 +206,11 @@ whole bank, so you want as many resident as fit + fast streaming for the rest.)
       distribution-identical for sampling (verified). KV cursor rewinds on a
       partial reject; an EMA throttle pauses drafting when acceptance drops (a
       rejected draft still streams its experts), re-probing periodically. **OFF by
-      default** (`AGA_SPEC=1` to enable) — each round costs a K+1-token forward
+      default** (`LING_SPEC=1` to enable) — each round costs a K+1-token forward
       with a per-position lm_head and rejected drafts load extra experts, so it
       only wins when acceptance is high AND decode is I/O-bound; it's a net
       slowdown on prose / compute-bound decode. Gated on int4 experts + no
-      short-conv state (`spec_capable()`); `AGA_SPEC_K` sets the draft length.
+      short-conv state (`spec_capable()`); `LING_SPEC_K` sets the draft length.
       Next: an actual draft model for free-form prose (where
       prompt-lookup rarely fires).
 - Draft-model integration (small model proposes; Inkling verifies batched)

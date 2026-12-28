@@ -6,9 +6,9 @@
 #pragma once
 #include <cstdint>
 
-#include "aga/dtype.hpp"
+#include "ling/dtype.hpp"
 
-namespace aga {
+namespace ling {
 
 // A 2-D weight matrix stored row-major as [rows, cols], matching torch
 // nn.Linear.weight (out_features, in_features): y[rows] = W @ x[cols].
@@ -94,4 +94,4 @@ void add_inplace(float* a, const float* b, int64_t n);         // a += b
 void scale_inplace(float* a, float s, int64_t n);               // a *= s
 float dot(const float* a, const float* b, int64_t n);
 
-}  // namespace aga
+}  // namespace ling

@@ -8,8 +8,8 @@
 #include <cstdlib>
 #include <string>
 
-#include "aga/config.hpp"
-#include "aga/tokenizer.hpp"
+#include "ling/config.hpp"
+#include "ling/tokenizer.hpp"
 
 static std::string hex(const std::string& s) {
   std::string out;
@@ -20,8 +20,8 @@ static std::string hex(const std::string& s) {
 
 int main(int argc, char** argv) {
   if (argc < 3) { std::fprintf(stderr, "usage: decode_ids <model-dir> <id>...\n"); return 2; }
-  const aga::ModelConfig cfg = aga::ModelConfig::from_hf_config(argv[1]);
-  const auto tok = aga::Tokenizer::load(argv[1], cfg);
+  const ling::ModelConfig cfg = ling::ModelConfig::from_hf_config(argv[1]);
+  const auto tok = ling::Tokenizer::load(argv[1], cfg);
   for (int i = 2; i < argc; ++i) {
     const int id = std::atoi(argv[i]);
     std::printf("%d special=%d token=%s text=%s\n", id, tok->is_special(id) ? 1 : 0,

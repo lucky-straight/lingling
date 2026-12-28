@@ -9,7 +9,7 @@
 #include <cstring>
 #include <vector>
 
-namespace aga {
+namespace ling {
 namespace rans {
 
 static constexpr uint32_t kProbBits = 12;
@@ -118,4 +118,4 @@ inline bool decompress(const uint8_t* src, size_t src_n, uint8_t* dst, size_t ds
 }
 
 }  // namespace rans
-}  // namespace aga
+}  // namespace ling

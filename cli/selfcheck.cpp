@@ -4,7 +4,7 @@
 // top-1 agreement. This is how you gain confidence in the GPU path on a machine
 // this repo could never test at build time — run it once on your server:
 //
-//     ./build/aga-run --model models/tiny --self-check
+//     ./build/ling-run --model models/tiny --self-check
 //
 #include <algorithm>
 #include <cmath>
@@ -12,9 +12,9 @@
 #include <memory>
 #include <vector>
 
-#include "aga/engine.hpp"
+#include "ling/engine.hpp"
 
-using namespace aga;
+using namespace ling;
 
 int run_self_check(const std::string& model_dir) {
   std::unique_ptr<InferenceEngine> cpu, gpu;
@@ -28,7 +28,7 @@ int run_self_check(const std::string& model_dir) {
     gpu = InferenceEngine::load(model_dir, "cuda");
   } catch (const std::exception& e) {
     std::fprintf(stderr, "[self-check] CUDA engine unavailable (%s)\n", e.what());
-    std::fprintf(stderr, "[self-check] build with -DAGA_CUDA=ON on a GPU host to validate it.\n");
+    std::fprintf(stderr, "[self-check] build with -DLING_CUDA=ON on a GPU host to validate it.\n");
     return 0;  // not a failure on CPU-only builds
   }
 

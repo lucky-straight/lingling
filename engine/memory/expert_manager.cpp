@@ -1,4 +1,4 @@
-#include "aga/expert_manager.hpp"
+#include "ling/expert_manager.hpp"
 
 #include <algorithm>
 #include <stdexcept>
@@ -10,9 +10,9 @@
 #include <sstream>
 #include <vector>
 
-#include "aga/json.hpp"
-#include "aga/log.hpp"
-#include "aga/rans.hpp"
+#include "ling/json.hpp"
+#include "ling/log.hpp"
+#include "ling/rans.hpp"
 
 #if defined(__APPLE__)
 #include <sys/sysctl.h>
@@ -20,7 +20,7 @@
 #include <unistd.h>
 #endif
 
-namespace aga {
+namespace ling {
 
 static size_t host_ram_bytes() {
 #if defined(__APPLE__)
@@ -36,7 +36,7 @@ static size_t host_ram_bytes() {
 ExpertManager::ExpertManager(const SafeTensors* st, const ModelConfig& cfg, size_t max_resident)
     : st_(st), cfg_(cfg), inter_(cfg.moe_intermediate), hidden_(cfg.hidden_size) {
   if (max_resident == 0) {
-    if (const char* e = std::getenv("AGA_EXPERT_CACHE")) {
+    if (const char* e = std::getenv("LING_EXPERT_CACHE")) {
       long v = std::atol(e);
       if (v > 0) max_resident = static_cast<size_t>(v);
     }
@@ -46,9 +46,9 @@ ExpertManager::ExpertManager(const SafeTensors* st, const ModelConfig& cfg, size
   const size_t per = dtype_storage_bytes(wdt, static_cast<size_t>(3) * inter_ * hidden_);
   if (max_resident == 0) {
     // Fraction of RAM to spend on the resident expert set. Default 0.85 (a
-    // dedicated inference box); lower it with AGA_RAM_FRACT if the host is shared.
+    // dedicated inference box); lower it with LING_RAM_FRACT if the host is shared.
     double fract = 0.85;
-    if (const char* f = std::getenv("AGA_RAM_FRACT")) { double v = std::atof(f); if (v > 0 && v < 1) fract = v; }
+    if (const char* f = std::getenv("LING_RAM_FRACT")) { double v = std::atof(f); if (v > 0 && v < 1) fract = v; }
     const size_t budget = static_cast<size_t>(host_ram_bytes() * fract);
     max_resident = std::max<size_t>(cfg.n_active_experts * 4, per ? budget / per : 1024);
   }
@@ -56,25 +56,25 @@ ExpertManager::ExpertManager(const SafeTensors* st, const ModelConfig& cfg, size
   capacity_ = std::max(floor, max_resident);
   stats_.capacity = capacity_;
   const size_t total_experts = (size_t)(cfg.n_layers - cfg.first_k_dense) * cfg.n_routed_experts;
-  AGA_INFO("ExpertManager(safetensors): capacity=%zu / %zu experts (%.0f%% resident), %.1f MB/expert (%s)",
+  LING_INFO("ExpertManager(safetensors): capacity=%zu / %zu experts (%.0f%% resident), %.1f MB/expert (%s)",
            capacity_, total_experts,
            total_experts ? 100.0 * std::min(capacity_, total_experts) / total_experts : 100.0,
            per / 1e6, dtype_to_string(wdt));
   load_hot_map();
   validate();  // before the prefetch threads exist, so a throw leaves nothing running
 
-  // Spin up the background prefetch pool (env AGA_PREFETCH_THREADS, default 8,
+  // Spin up the background prefetch pool (env LING_PREFETCH_THREADS, default 8,
   // 0 disables). These threads pread-warm predicted experts so their I/O
   // overlaps compute — the fix for synchronous mmap faults stalling the workers.
   int pf = 8;
-  if (const char* e = std::getenv("AGA_PREFETCH_THREADS")) { int v = std::atoi(e); if (v >= 0) pf = v; }
+  if (const char* e = std::getenv("LING_PREFETCH_THREADS")) { int v = std::atoi(e); if (v >= 0) pf = v; }
   for (int i = 0; i < pf; ++i) pf_threads_.emplace_back([this] { prefetch_worker(); });
-#if defined(AGA_HAVE_URING)
-  const char* how = std::getenv("AGA_URING") ? "io_uring async, depth 16 (AGA_URING)" : "pread warm";
+#if defined(LING_HAVE_URING)
+  const char* how = std::getenv("LING_URING") ? "io_uring async, depth 16 (LING_URING)" : "pread warm";
 #else
   const char* how = "pread warm";
 #endif
-  if (pf > 0) AGA_INFO("ExpertManager: %d background prefetch threads (%s)", pf, how);
+  if (pf > 0) LING_INFO("ExpertManager: %d background prefetch threads (%s)", pf, how);
 }
 
 ExpertManager::~ExpertManager() {
@@ -156,7 +156,7 @@ void ExpertManager::load_hot_map() {
       if (!is_hot[id]) cold_idx_[key(L, id)] = cold++;
   }
   mixed_ = true;
-  AGA_INFO("mixed precision: hot=%s cold=%s (%zu hot experts across %zu layers)",
+  LING_INFO("mixed precision: hot=%s cold=%s (%zu hot experts across %zu layers)",
            dtype_to_string(hi_dtype_), dtype_to_string(base_dtype_),
            hot_idx_.size(), j["layers"].members().size());
 }
@@ -535,4 +535,4 @@ ExpertManagerStats ExpertManager::stats() const {
   return s;
 }
 
-}  // namespace aga
+}  // namespace ling

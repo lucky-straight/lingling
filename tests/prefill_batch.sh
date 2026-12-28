@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Batched prefill must give the same generation as token-by-token prefill.
 #
-# AGA_PREFILL_CHUNK=1 makes every prefill step a single token, which takes the
+# LING_PREFILL_CHUNK=1 makes every prefill step a single token, which takes the
 # per-token forward; the default chunk takes the expert-major batched path
 # (Model::moe_batch). Greedy output must match on a plain int4 checkpoint and
 # on a mixed int4 (hot) / int2 (cold) one, where the batched path used to read
@@ -27,9 +27,9 @@ fail() { echo "FAIL: $*" >&2; exit 1; }
 
 PROMPT="A long prompt so that prefill runs as one batch of many tokens through every layer"
 gen() {  # model chunk
-  AGA_PREFILL_CHUNK=$2 "$BUILD/aga-run" --model "$TMP/$1" --prompt "$PROMPT" --max-tokens 16 \
+  LING_PREFILL_CHUNK=$2 "$BUILD/ling-run" --model "$TMP/$1" --prompt "$PROMPT" --max-tokens 16 \
     --temp 0 --seed 1 2> "$TMP/$1.$2.err" \
-    || { rc=$?; tail -5 "$TMP/$1.$2.err" >&2; fail "$1: aga-run exited $rc"; }
+    || { rc=$?; tail -5 "$TMP/$1.$2.err" >&2; fail "$1: ling-run exited $rc"; }
 }
 for m in int4 mixed; do
   a=$(gen "$m" 1 | od -An -tx1); b=$(gen "$m" 512 | od -An -tx1)

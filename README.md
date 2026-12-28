@@ -57,7 +57,7 @@ recently-used experts resident in RAM and lets the cold ones fall back to disk,
 faulting them in only when the router asks for them. On top of that, lingling:
 
 - keeps an explicit LFRU (frequency + recency) working set sized to a
-  configurable fraction of your RAM (`AGA_RAM_FRACT`, ~85–95% on a dedicated box);
+  configurable fraction of your RAM (`LING_RAM_FRACT`, ~85–95% on a dedicated box);
 - **pins the hot experts**: after each prompt it protects the ~60% most-used
   experts so a burst of cold reads can't evict the set the conversation reuses;
 - **prefetches in the background**: a `pread` thread pool warms the experts a
@@ -74,7 +74,7 @@ int4 codes in the integer domain (AVX2/VNNI), with the zero-point folded out of
 the inner loop, far more work per cycle than fp32 FMAs. Prefill is **batched
 expert-major**: the prompt is processed in chunks and each expert's weight rows
 are read once and reused across every token in the chunk that routed to it (chunk
-size is hardware-driven; `AGA_PREFILL_CHUNK` overrides).
+size is hardware-driven; `LING_PREFILL_CHUNK` overrides).
 
 **Hardware-driven quantization.** The experts are the only thing that streams, so
 `tools/quantize.py` quantizes *only* them and picks the width from your RAM: it
@@ -86,7 +86,7 @@ multiplied once. Attention, norms and embeddings stay bf16. int8 is per-row;
 int4 uniform per-group; **int2** uses a non-uniform, per-expert **adaptive**
 codebook; **vq2** (experimental) vector-quantizes 4-weight tuples against a
 256-entry codebook to beat the scalar 2-bit floor. An optional **importance
-matrix** (`aga-run --imatrix-out` → `quantize.py --imatrix`) makes the low-bit
+matrix** (`ling-run --imatrix-out` → `quantize.py --imatrix`) makes the low-bit
 fit activation-aware (quantize-time only, no runtime cost).
 
 **Mixed precision by popularity.** Because routing is skewed, `--mixed` keeps the
@@ -107,7 +107,7 @@ at zero quality cost.
 The practical upshot: the hot experts and the KV cache stay close to the compute,
 the long tail stays on disk, and the machine only pays for the sparsity it uses.
 
-**Speculative decoding (batched verify, opt-in `AGA_SPEC=1`).** The engine can
+**Speculative decoding (batched verify, opt-in `LING_SPEC=1`).** The engine can
 draft a short continuation from the context (most-recent n-gram match, no draft
 model) and **verify it in one expert-major batched pass**, so K+1 tokens share a
 single round of expert I/O. It's exact: a draft is accepted only when it equals
@@ -116,14 +116,14 @@ plain decode and sampling is distribution-identical (verified). But each round
 runs a K+1-token forward with a per-position `lm_head`, and rejected drafts stream
 extra experts, so it only pays off when acceptance is high (repetitive/structured
 text) **and** decode is I/O-bound. On free-form prose or compute-bound decode
-it's a net slowdown. Hence it's **off by default**; turn it on with `AGA_SPEC=1`
-(`AGA_SPEC_K` sets the draft length) and compare with `lingling evaluate`. An
+it's a net slowdown. Hence it's **off by default**; turn it on with `LING_SPEC=1`
+(`LING_SPEC_K` sets the draft length) and compare with `lingling evaluate`. An
 adaptive throttle still pauses drafting when acceptance drops.
 
-**Fewer active experts (`AGA_TOPK` / `AGA_TOPP`).** Inkling is trained top-6
+**Fewer active experts (`LING_TOPK` / `LING_TOPP`).** Inkling is trained top-6
 routed. Running fewer experts per token streams fewer of them from disk: the
-same I/O lever as quantizing, but along a different axis. `AGA_TOPK=3` runs the
-top-3 (≈20B active instead of ≈40B); `AGA_TOPP=0.9` is adaptive (keep the fewest
+same I/O lever as quantizing, but along a different axis. `LING_TOPK=3` runs the
+top-3 (≈20B active instead of ≈40B); `LING_TOPP=0.9` is adaptive (keep the fewest
 top experts whose combined gate weight reaches 0.9). The combining softmax
 renormalizes over whatever is kept, so the gate stays valid. Notably, `int4` at
 top-3 streams the *same bytes/token* as `int2` at top-6 (full-precision weights
@@ -145,7 +145,7 @@ the knob. Two ways to size the active parameters:
   losing the least precision (it drops only the lowest-gate-weight experts).
   `--d` runs it in the background (survives SSH/VPN drops).
 
-Either writes `.aga-tune`, which `chat`/`serve` apply automatically. It **never
+Either writes `.ling-tune`, which `chat`/`serve` apply automatically. It **never
 silently guts quality**: there's a fixed floor (attention + shared experts +
 embedding are always active), so if a target/size is below it (e.g. int4 far
 over RAM can't hit 5 tok/s even at 1 expert/token), it **says so** and points you
@@ -158,7 +158,7 @@ does (pick a quantization whose experts fit; that's what `--dtype auto` and the
 larger than RAM, decode is bound by streaming the cold experts from disk no matter
 how fast the math is. Prefill scales with the batched expert-major path; a GPU
 accelerates whatever experts fit in VRAM; and when decode is I/O-bound on
-repetitive text, opt-in speculative decoding (`AGA_SPEC=1`) can amortize the
+repetitive text, opt-in speculative decoding (`LING_SPEC=1`) can amortize the
 streaming over several tokens.
 
 ## Getting it running
@@ -235,7 +235,7 @@ lines even for the full 66-layer model):
 <p align="center"><img src="docs/images/inspect-brain.png" alt="tools/viz.py output: network map, per-layer activity bar, hottest experts and routing summary for a 48-token generation" width="860"></p>
 
 The capture above comes from a 48-token generation with the mixed checkpoint
-(`aga-run --freq-out`, then `tools/viz.py`).
+(`ling-run --freq-out`, then `tools/viz.py`).
 
 Flags: `--heatmap` adds the full GitHub-style layers×experts grid (the big one),
 `--net` shows only the network map, `--layer L` zooms one layer as a bar chart,
@@ -310,7 +310,7 @@ curl http://localhost:8080/v1/chat/completions \
 
 Streaming (`"stream": true`), `/v1/completions` and `/v1/models` are all there.
 A profile is just a bundle of runtime knobs; explicit flags/env
-(`AGA_RAM_FRACT`, `AGA_GPU`, `--device`) always override it.
+(`LING_RAM_FRACT`, `LING_GPU`, `--device`) always override it.
 
 ### Exposing the server
 
@@ -318,11 +318,11 @@ The server listens on `127.0.0.1` by default, so only the local machine can
 reach it. To serve other machines, choose the address and set a token:
 
 ```bash
-export AGA_API_TOKEN=$(openssl rand -hex 32)   # clients send: Authorization: Bearer <token>
+export LING_API_TOKEN=$(openssl rand -hex 32)   # clients send: Authorization: Bearer <token>
 lingling serve balanced --host 0.0.0.0 --port 8080
 ```
 
-Without `AGA_API_TOKEN` on a non-local address the server prints a warning:
+Without `LING_API_TOKEN` on a non-local address the server prints a warning:
 anyone who can reach the port can use it. `/health` never needs the token.
 Other limits, all optional:
 
@@ -349,7 +349,7 @@ weights are random), but every code path runs:
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j
 python3 -m venv .venv && source .venv/bin/activate && pip install numpy
 python3 tools/make_tiny_model.py --out models/tiny    # native config.json + model.safetensors
-./build/aga-run --model models/tiny --prompt "hello" --max-tokens 32 --stats
+./build/ling-run --model models/tiny --prompt "hello" --max-tokens 32 --stats
 ```
 
 The `--stats` line reports the expert manager's hit/miss/eviction/prefetch
@@ -365,8 +365,8 @@ It de-interleaves the fused gate/up into dense VRAM on upload and keeps the hot
 experts cached (LRU) so their FFN runs on the GPU and only cold misses re-upload
 over PCIe.
 
-Build it with `-DAGA_CUDA=ON` (needs `nvcc`). It then runs **automatically** when
-a GPU is present (`AGA_GPU=0` disables); it offloads **int4** experts and falls
+Build it with `-DLING_CUDA=ON` (needs `nvcc`). It then runs **automatically** when
+a GPU is present (`LING_GPU=0` disables); it offloads **int4** experts and falls
 back to the CPU for int2/vq2 or any error. Validate once against the CPU path
 (same greedy output) before relying on it.
 
@@ -409,12 +409,12 @@ The full tensor-level decode is in
   never copied or split. BF16 is dequantized on the fly in the kernels.
 - **Zero external C++ dependencies.** The JSON parser, safetensors reader and
   HTTP server are all in-tree, so `setup.sh` really is self-contained.
-- **Tuning knobs:** `AGA_RAM_FRACT` (fraction of RAM for the expert cache),
-  `AGA_PREFETCH_THREADS` (background pread workers, 0 disables),
-  `AGA_PREFILL_CHUNK` (batched-prefill chunk size), `AGA_GPU=0` (disable the GPU
-  MoE offload), `AGA_NO_I8ACT` / `AGA_NO_SIMD` (fp32 / scalar dot for A/B),
-  `AGA_EXPERT_CACHE` (explicit resident-slice count), `AGA_THREADS`,
-  `AGA_LOG_LEVEL=debug`.
+- **Tuning knobs:** `LING_RAM_FRACT` (fraction of RAM for the expert cache),
+  `LING_PREFETCH_THREADS` (background pread workers, 0 disables),
+  `LING_PREFILL_CHUNK` (batched-prefill chunk size), `LING_GPU=0` (disable the GPU
+  MoE offload), `LING_NO_I8ACT` / `LING_NO_SIMD` (fp32 / scalar dot for A/B),
+  `LING_EXPERT_CACHE` (explicit resident-slice count), `LING_THREADS`,
+  `LING_LOG_LEVEL=debug`.
 
 ## License
 

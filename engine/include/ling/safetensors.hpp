@@ -15,11 +15,11 @@
 #include <string>
 #include <vector>
 
-#include "aga/dtype.hpp"
-#include "aga/mmap_file.hpp"
-#include "aga/ops.hpp"
+#include "ling/dtype.hpp"
+#include "ling/mmap_file.hpp"
+#include "ling/ops.hpp"
 
-namespace aga {
+namespace ling {
 
 class SafeTensors {
  public:
@@ -84,4 +84,4 @@ class SafeTensors {
   bool eq_fse_ = false;
 };
 
-}  // namespace aga
+}  // namespace ling

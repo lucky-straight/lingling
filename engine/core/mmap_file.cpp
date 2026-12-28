@@ -1,4 +1,4 @@
-#include "aga/mmap_file.hpp"
+#include "ling/mmap_file.hpp"
 
 #include <fcntl.h>
 #include <sys/mman.h>
@@ -12,13 +12,13 @@
 #include <utility>
 #include <vector>
 
-#if defined(AGA_HAVE_URING)
+#if defined(LING_HAVE_URING)
 #include <liburing.h>
 #endif
 
-namespace aga {
+namespace ling {
 
-#if defined(AGA_HAVE_URING)
+#if defined(LING_HAVE_URING)
 namespace {
 // One io_uring per thread, lazily created and kept alive for reuse. The
 // background prefetch pool has a fixed set of threads, so this is a small,
@@ -73,7 +73,7 @@ bool warm_uring(int fd, size_t offset, size_t len) {
   return true;
 }
 }  // namespace
-#endif  // AGA_HAVE_URING
+#endif  // LING_HAVE_URING
 
 // macOS spells some madvise flags differently / lacks a few Linux ones.
 #ifndef MADV_DONTNEED
@@ -143,12 +143,12 @@ void MmapFile::advise_dontneed(size_t offset, size_t len) const {
 void MmapFile::warm(size_t offset, size_t len) const {
   if (fd_ < 0 || offset >= size_) return;
   if (offset + len > size_) len = size_ - offset;
-#if defined(AGA_HAVE_URING)
-  // Deep-queue async path (Linux). OPT-IN (AGA_URING=1): a deep io_uring queue
+#if defined(LING_HAVE_URING)
+  // Deep-queue async path (Linux). OPT-IN (LING_URING=1): a deep io_uring queue
   // (up to 128 concurrent reads across the prefetch pool) can pipeline a fast
   // NVMe drive, but can also THRASH a RAID/HDD array vs sequential pread — so the
   // proven pread path is the default; enable io_uring only where it's a measured win.
-  static const bool uring_on = std::getenv("AGA_URING") != nullptr;
+  static const bool uring_on = std::getenv("LING_URING") != nullptr;
   if (uring_on && warm_uring(fd_, offset, len)) return;
 #endif
   static thread_local std::vector<char> buf;
@@ -184,4 +184,4 @@ bool MmapFile::unpin(size_t offset, size_t len) const {
   return munlock(static_cast<char*>(data_) + start, len) == 0;
 }
 
-}  // namespace aga
+}  // namespace ling

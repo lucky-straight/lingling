@@ -19,11 +19,11 @@
 #include <unordered_map>
 #include <vector>
 
-#include "aga/config.hpp"
-#include "aga/ops.hpp"
-#include "aga/safetensors.hpp"
+#include "ling/config.hpp"
+#include "ling/ops.hpp"
+#include "ling/safetensors.hpp"
 
-namespace aga {
+namespace ling {
 
 enum class Location : uint8_t { SSD = 0, RAM = 1, GPU = 2 };
 
@@ -150,4 +150,4 @@ class ExpertManager {
   mutable ExpertManagerStats stats_;
 };
 
-}  // namespace aga
+}  // namespace ling

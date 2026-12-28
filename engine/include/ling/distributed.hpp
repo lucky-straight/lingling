@@ -15,10 +15,10 @@
 #include <string>
 #include <vector>
 
-#include "aga/config.hpp"
-#include "aga/device.hpp"
+#include "ling/config.hpp"
+#include "ling/device.hpp"
 
-namespace aga {
+namespace ling {
 
 struct ParallelConfig {
   int tensor_parallel = 1;    // GPUs cooperating on one matrix
@@ -59,7 +59,7 @@ class Placement {
 };
 
 // Collective ops used by the parallel paths. The single-node build links a
-// no-op implementation; a NCCL build (AGA_NCCL) overrides these.
+// no-op implementation; a NCCL build (LING_NCCL) overrides these.
 namespace collective {
 void init(const ParallelConfig& pc);
 void all_reduce_sum(float* data, size_t n);            // tensor-parallel reduce
@@ -69,4 +69,4 @@ void shutdown();
 bool distributed_available();
 }  // namespace collective
 
-}  // namespace aga
+}  // namespace ling

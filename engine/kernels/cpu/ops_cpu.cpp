@@ -4,7 +4,7 @@
 // expert is never fully expanded in memory. The CUDA backend mirrors these
 // semantics (see engine/kernels/cuda/).
 #include <cstdint>
-#include "aga/ops.hpp"
+#include "ling/ops.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -13,18 +13,18 @@
 #include <functional>
 #include <vector>
 
-#include "aga/moe_backend.hpp"
-#include "aga/threadpool.hpp"
+#include "ling/moe_backend.hpp"
+#include "ling/threadpool.hpp"
 
 #if defined(__AVX2__)
 #include <immintrin.h>
 #endif
 
-namespace aga {
+namespace ling {
 
-// SIMD kernels can be disabled at runtime for A/B validation: AGA_NO_SIMD=1.
+// SIMD kernels can be disabled at runtime for A/B validation: LING_NO_SIMD=1.
 static bool simd_enabled() {
-  static bool v = (std::getenv("AGA_NO_SIMD") == nullptr);
+  static bool v = (std::getenv("LING_NO_SIMD") == nullptr);
   return v;
 }
 
@@ -91,7 +91,7 @@ static inline int32_t hsum_i32(__m256i v) {
 // int8 once per projection (per-vector absmax scale) and dotted against the
 // int4 weight codes in the integer domain, with the per-group zero-point folded
 // out: dot_g = scale_g * xscale * ( Σ code·xq − zp_g · Σxq_g ). This turns the
-// hot loop into wide integer MACs instead of fp32 FMAs. Disable with AGA_NO_SIMD.
+// hot loop into wide integer MACs instead of fp32 FMAs. Disable with LING_NO_SIMD.
 // ---------------------------------------------------------------------------
 
 // Quantize x[cols] -> int8 xq[] + per-group sums gsum[]; returns the scale.
@@ -585,7 +585,7 @@ void moe_experts(const WeightRef* gate, const WeightRef* up, const WeightRef* do
   }
   // Fast path: every active expert is int4 -> int8-activation integer dot.
   // (Mixed hot-int4/cold-int2 sets fall through to the generic path.)
-  static const bool i8_off = std::getenv("AGA_NO_I8ACT") != nullptr;
+  static const bool i8_off = std::getenv("LING_NO_I8ACT") != nullptr;
   if (!i8_off) {
     bool all_i4 = true;
     for (int e = 0; e < n; ++e)
@@ -693,4 +693,4 @@ float dot(const float* a, const float* b, int64_t n) {
   return static_cast<float>(acc);
 }
 
-}  // namespace aga
+}  // namespace ling

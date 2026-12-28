@@ -1,5 +1,5 @@
 #include <cstdint>
-#include "aga/device.hpp"
+#include "ling/device.hpp"
 
 #include <cstdio>
 #include <sstream>
@@ -10,11 +10,11 @@
 #include <unistd.h>
 #endif
 
-#if defined(AGA_HAVE_CUDA)
+#if defined(LING_HAVE_CUDA)
 #include <cuda_runtime.h>
 #endif
 
-namespace aga {
+namespace ling {
 
 static size_t host_ram() {
 #if defined(__APPLE__)
@@ -30,7 +30,7 @@ static size_t host_ram() {
 DeviceTopology detect_topology() {
   DeviceTopology t;
   t.host_ram = host_ram();
-#if defined(AGA_HAVE_CUDA)
+#if defined(LING_HAVE_CUDA)
   int n = 0;
   if (cudaGetDeviceCount(&n) == cudaSuccess) {
     for (int i = 0; i < n; ++i) {
@@ -64,4 +64,4 @@ std::string describe(const DeviceTopology& t) {
   return os.str();
 }
 
-}  // namespace aga
+}  // namespace ling

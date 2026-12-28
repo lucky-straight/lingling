@@ -4,11 +4,11 @@
 #include <string>
 #include <vector>
 
-#include "aga/engine.hpp"
-#include "aga/sampler.hpp"
-#include "aga/tokenizer.hpp"
+#include "ling/engine.hpp"
+#include "ling/sampler.hpp"
+#include "ling/tokenizer.hpp"
 
-namespace aga {
+namespace ling {
 
 struct GenerationOptions {
   int max_tokens = 256;
@@ -40,4 +40,4 @@ GenerationResult generate(InferenceEngine& engine, const Tokenizer& tok,
                           const GenerationOptions& opts,
                           const std::function<bool(const std::string&)>& on_piece);
 
-}  // namespace aga
+}  // namespace ling

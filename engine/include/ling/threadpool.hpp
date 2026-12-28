@@ -3,9 +3,9 @@
 #include <cstddef>
 #include <functional>
 
-namespace aga {
+namespace ling {
 
-// Number of worker threads (env AGA_THREADS, else hardware concurrency).
+// Number of worker threads (env LING_THREADS, else hardware concurrency).
 int thread_count();
 
 // Splits [0, n) into contiguous chunks and runs `fn(begin, end)` on each in
@@ -13,4 +13,4 @@ int thread_count();
 // direct call for small n.
 void parallel_for(size_t n, const std::function<void(size_t, size_t)>& fn);
 
-}  // namespace aga
+}  // namespace ling

@@ -1,16 +1,16 @@
 #include <cstdio>
-#include "aga/log.hpp"
+#include "ling/log.hpp"
 
 #include <cstdarg>
 #include <cstdlib>
 #include <cstring>
 #include <mutex>
 
-namespace aga {
+namespace ling {
 
 namespace {
 LogLevel g_level = [] {
-  const char* env = std::getenv("AGA_LOG_LEVEL");
+  const char* env = std::getenv("LING_LOG_LEVEL");
   if (!env) return LogLevel::Info;
   if (!std::strcmp(env, "trace")) return LogLevel::Trace;
   if (!std::strcmp(env, "debug")) return LogLevel::Debug;
@@ -40,7 +40,7 @@ void set_log_level(LogLevel l) { g_level = l; }
 void log_write(LogLevel l, const std::string& msg) {
   if (static_cast<int>(l) < static_cast<int>(g_level)) return;
   std::lock_guard<std::mutex> lock(g_mutex);
-  std::fprintf(stderr, "[aga %s] %s\n", level_tag(l), msg.c_str());
+  std::fprintf(stderr, "[ling %s] %s\n", level_tag(l), msg.c_str());
 }
 
 void log_line(LogLevel l, const char* fmt, ...) {
@@ -53,4 +53,4 @@ void log_line(LogLevel l, const char* fmt, ...) {
   log_write(l, buf);
 }
 
-}  // namespace aga
+}  // namespace ling

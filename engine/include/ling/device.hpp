@@ -8,7 +8,7 @@
 #include <string>
 #include <vector>
 
-namespace aga {
+namespace ling {
 
 struct GpuInfo {
   int index = 0;
@@ -32,4 +32,4 @@ DeviceTopology detect_topology();
 // Human-readable summary for logs / the wizard.
 std::string describe(const DeviceTopology& t);
 
-}  // namespace aga
+}  // namespace ling

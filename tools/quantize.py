@@ -11,7 +11,7 @@ Dynamic: --dtype auto picks int4/int8 from the host RAM (int4 for the common
 19 GB expert tensor at once), numpy-only (no torch).
 
     python3 tools/quantize.py --src /path/inkling --out models/inkling-int4 --dtype auto
-    ./build/aga-serve --model models/inkling-int4 --port 47913
+    ./build/ling-serve --model models/inkling-int4 --port 47913
 """
 import argparse
 import glob
@@ -283,9 +283,9 @@ def main():
     ap.add_argument("--group-size", type=int, default=128)
     # Mixed precision by expert popularity: hot experts -> int4, cold tail -> int2.
     ap.add_argument("--mixed", action="store_true", help="split experts hot(int4)/cold(int2) by usage")
-    ap.add_argument("--freq", help="expert-usage JSON from `aga-run --freq-out` (calibration)")
+    ap.add_argument("--freq", help="expert-usage JSON from `ling-run --freq-out` (calibration)")
     ap.add_argument("--hi-frac", type=float, default=0.15, help="fraction of experts kept at int4")
-    ap.add_argument("--imatrix", help="importance matrix JSON from `aga-run --imatrix-out` (activation-aware)")
+    ap.add_argument("--imatrix", help="importance matrix JSON from `ling-run --imatrix-out` (activation-aware)")
     args = ap.parse_args()
 
     cfg = json.load(open(os.path.join(args.src, "config.json")))
@@ -415,7 +415,7 @@ def main():
     if os.path.isdir(tk):
         shutil.copytree(tk, os.path.join(args.out, "tiktoken"), dirs_exist_ok=True)
 
-    print(f"done -> {args.out}  (serve with: ./build/aga-serve --model {args.out})")
+    print(f"done -> {args.out}  (serve with: ./build/ling-serve --model {args.out})")
 
 
 if __name__ == "__main__":

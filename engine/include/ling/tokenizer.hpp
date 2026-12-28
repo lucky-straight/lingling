@@ -11,9 +11,9 @@
 #include <string>
 #include <vector>
 
-#include "aga/config.hpp"
+#include "ling/config.hpp"
 
-namespace aga {
+namespace ling {
 
 class Tokenizer {
  public:
@@ -47,4 +47,4 @@ class Tokenizer {
   static std::unique_ptr<Tokenizer> load(const std::string& model_dir, const ModelConfig& cfg);
 };
 
-}  // namespace aga
+}  // namespace ling

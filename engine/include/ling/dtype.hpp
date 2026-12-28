@@ -5,7 +5,7 @@
 #include <string>
 #include <string_view>
 
-namespace aga {
+namespace ling {
 
 // Storage dtypes. Quantized formats keep their scale/zero-point in the tensor
 // header (see ExpertTensor / TensorMeta), never inline per element.
@@ -54,4 +54,4 @@ inline size_t dtype_storage_bytes(DType d, size_t n) {
 DType        dtype_from_string(std::string_view s);
 const char*  dtype_to_string(DType d);
 
-}  // namespace aga
+}  // namespace ling

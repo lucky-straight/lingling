@@ -16,7 +16,7 @@
 #include <map>
 #include <string>
 
-namespace aga {
+namespace ling {
 
 struct HttpRequest {
   std::string method;
@@ -102,4 +102,4 @@ class HttpServer {
   std::atomic<int> active_{0};
 };
 
-}  // namespace aga
+}  // namespace ling

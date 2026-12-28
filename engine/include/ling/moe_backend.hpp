@@ -8,9 +8,9 @@
 #pragma once
 #include <cstdint>
 
-#include "aga/ops.hpp"
+#include "ling/ops.hpp"
 
-namespace aga {
+namespace ling {
 
 // Compute out[hidden] = sum_e w[e]*down_e(silu(gate_e@x)*(up_e@x)) for n experts.
 // Return true if handled; false to fall back to the CPU implementation.
@@ -23,4 +23,4 @@ using MoeExpertsFn = bool (*)(const WeightRef* gate, const WeightRef* up, const 
 void register_moe_backend(MoeExpertsFn fn);
 MoeExpertsFn moe_backend();  // nullptr => CPU only
 
-}  // namespace aga
+}  // namespace ling

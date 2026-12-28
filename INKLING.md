@@ -136,5 +136,5 @@ validated for plumbing on an Inkling-shaped tiny model:**
 **Confidence:** the shapes pin down the layout and dimensions exactly. Two things
 still can't be confirmed without the reference or a forward-output comparison and
 may need small corrections: the **ordering** of QK-norm vs K/V short-conv, and
-the exact **shared-expert gating / sink** semantics. Run `aga-run --self-check`
+the exact **shared-expert gating / sink** semantics. Run `ling-run --self-check`
 against a reference logits dump on the server to validate.

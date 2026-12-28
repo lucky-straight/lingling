@@ -1,4 +1,4 @@
-#include "aga/safetensors.hpp"
+#include "ling/safetensors.hpp"
 
 #include <dirent.h>
 
@@ -8,10 +8,10 @@
 #include <fstream>
 #include <sstream>
 
-#include "aga/json.hpp"
-#include "aga/log.hpp"
+#include "ling/json.hpp"
+#include "ling/log.hpp"
 
-namespace aga {
+namespace ling {
 
 static DType st_dtype(const std::string& s) {
   if (s == "BF16") return DType::BF16;
@@ -61,12 +61,12 @@ bool SafeTensors::open_dir(const std::string& dir) {
         eq_dtype_ = dtype_from_string(q.get_string("expert_qtype", "unknown"));
         eq_group_ = static_cast<int>(q.get_int("group_size", 0));
         eq_fse_ = q.get_int("fse", 0) != 0;
-        AGA_INFO("safetensors: experts quantized to %s (group_size=%d)%s",
+        LING_INFO("safetensors: experts quantized to %s (group_size=%d)%s",
                  dtype_to_string(eq_dtype_), eq_group_, eq_fse_ ? " + rANS (fse)" : "");
       }
     }
   }
-  AGA_INFO("safetensors: indexed %zu tensors across %zu shards in %s",
+  LING_INFO("safetensors: indexed %zu tensors across %zu shards in %s",
            tensors_.size(), shards_.size(), dir.c_str());
   return true;
 }
@@ -201,4 +201,4 @@ void SafeTensors::warm_range(const std::string& name, int64_t byte_off, int64_t 
          static_cast<size_t>(nbytes));
 }
 
-}  // namespace aga
+}  // namespace ling

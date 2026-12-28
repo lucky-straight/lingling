@@ -1,6 +1,6 @@
-#include "aga/dtype.hpp"
+#include "ling/dtype.hpp"
 
-namespace aga {
+namespace ling {
 
 DType dtype_from_string(std::string_view s) {
   if (s == "f32" || s == "float32" || s == "fp32") return DType::F32;
@@ -30,4 +30,4 @@ const char* dtype_to_string(DType d) {
   }
 }
 
-}  // namespace aga
+}  // namespace ling

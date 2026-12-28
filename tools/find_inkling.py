@@ -3,7 +3,7 @@
 
 Prints the path to a directory containing config.json (+ weight shards) and exits
 0 if found, else exits 1. Checks, in order:
-  1. $AGA_SRC
+  1. $LING_SRC
   2. the HuggingFace cache (via huggingface_hub, no network)
   3. the HF cache dir on disk (models--<repo> snapshots)
   4. common local clone locations
@@ -35,7 +35,7 @@ def usable(d):
 def candidates():
     cands = []
     # 1. explicit override
-    cands.append(os.environ.get("AGA_SRC", ""))
+    cands.append(os.environ.get("LING_SRC", ""))
     # 2. HF cache via the library (no network)
     try:
         from huggingface_hub import snapshot_download

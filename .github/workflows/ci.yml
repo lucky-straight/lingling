@@ -33,7 +33,7 @@ jobs:
       - name: Install Python tools
         run: python -m pip install -r tools/requirements-ci.txt
       - name: Configure
-        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=${{ matrix.build_type }} -DAGA_NATIVE=OFF
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=${{ matrix.build_type }} -DLING_NATIVE=OFF
       - name: Build
         run: cmake --build build -j 4
       - name: Smoke test (tiny models)
@@ -61,7 +61,7 @@ jobs:
       - name: Install Python tools
         run: python -m pip install -r tools/requirements-ci.txt
       - name: Configure
-        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug -DAGA_NATIVE=OFF -DAGA_ASAN=ON -DAGA_UBSAN=ON
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug -DLING_NATIVE=OFF -DLING_ASAN=ON -DLING_UBSAN=ON
       - name: Build
         run: cmake --build build -j 4
       - name: Smoke test (tiny models)

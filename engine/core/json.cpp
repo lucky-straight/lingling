@@ -1,12 +1,12 @@
 #include <cstdint>
-#include "aga/json.hpp"
+#include "ling/json.hpp"
 
 #include <cmath>
 #include <cstdio>
 #include <sstream>
 #include <stdexcept>
 
-namespace aga {
+namespace ling {
 
 static const Json kNull;
 
@@ -321,4 +321,4 @@ bool Json::try_parse(const std::string& text, Json& out, std::string& err) {
   }
 }
 
-}  // namespace aga
+}  // namespace ling

@@ -10,11 +10,11 @@
 #include <string>
 #include <vector>
 
-#include "aga/config.hpp"
-#include "aga/expert_manager.hpp"
-#include "aga/safetensors.hpp"
+#include "ling/config.hpp"
+#include "ling/expert_manager.hpp"
+#include "ling/safetensors.hpp"
 
-namespace aga {
+namespace ling {
 
 class SequenceState {
  public:
@@ -76,7 +76,7 @@ class Model {
   void set_prefetch_enabled(bool on) { prefetch_enabled_ = on; }
   // Override the active-expert reduction at runtime (autotune sweeps this):
   // topk>0 caps experts/token; topp in (0,1) is the adaptive gate-mass variant;
-  // (0,0) restores the trained top-k. Same effect as AGA_TOPK / AGA_TOPP.
+  // (0,0) restores the trained top-k. Same effect as LING_TOPK / LING_TOPP.
   void set_active_reduction(int64_t topk, double topp);
 
   // Importance-matrix calibration: accumulate per-layer sum(x^2) over the expert
@@ -118,4 +118,4 @@ class Model {
   mutable std::vector<std::vector<double>> imatrix_;  // [layer][hidden] sum(x^2)
 };
 
-}  // namespace aga
+}  // namespace ling

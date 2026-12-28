@@ -11,7 +11,7 @@ working set**, not a loader that tries to hold everything.
 ```
                     Client
                       │
-                 API Server            engine/server/  (aga-serve)
+                 API Server            engine/server/  (ling-serve)
               (OpenAI compatible)      minimal HTTP + OpenAI translation
                       │
               Generation loop          engine/runtime/generate.cpp
@@ -66,13 +66,13 @@ router picks top-k experts for this token
    over capacity?  ─▶ evict least-recently-used unpinned expert (MADV_DONTNEED + unmap)
 ```
 
-Capacity (resident expert count) auto-sizes from RAM (`AGA_RAM_FRACT`, ≈85%)
-unless you set `AGA_EXPERT_CACHE`. It is always kept larger than the experts
+Capacity (resident expert count) auto-sizes from RAM (`LING_RAM_FRACT`, ≈85%)
+unless you set `LING_EXPERT_CACHE`. It is always kept larger than the experts
 touched in a single layer, so a layer can never evict an expert it is about to use.
 
 ### Background prefetch
 
-A `pread` thread pool (`AGA_PREFETCH_THREADS`, default 8) actively warms the
+A `pread` thread pool (`LING_PREFETCH_THREADS`, default 8) actively warms the
 experts a step is likely to need into the OS page cache — the previous token's
 per-layer picks, kicked at the start of each forward. Reading them on background
 threads gives the disk real queue depth and overlaps I/O with compute, instead of
@@ -109,15 +109,15 @@ lives in `SequenceState`; the `Model` is read-only shared weights.
 
 ## Execution backends
 
-Kernels have one contract (`engine/include/aga/ops.hpp`):
+Kernels have one contract (`engine/include/ling/ops.hpp`):
 
 - **CPU** (`kernels/cpu/ops_cpu.cpp`) — the serving path. Row-parallel via an
   in-tree thread pool, with **fused dequant+dot** so a quantized expert is consumed
   straight from its packed on-disk form. int4 experts use an **integer int8×int4
   dot** (activation quantized to int8 once per projection; AVX2/VNNI).
-- **CUDA MoE offload** (`engine/cuda/moe_gpu.cu`, `-DAGA_CUDA=ON`) — a VRAM-cached
+- **CUDA MoE offload** (`engine/cuda/moe_gpu.cu`, `-DLING_CUDA=ON`) — a VRAM-cached
   int4 expert store that offloads the expert FFN, registered behind the
-  `moe_backend` seam and automatic when a GPU is present (`AGA_GPU=0` disables).
+  `moe_backend` seam and automatic when a GPU is present (`LING_GPU=0` disables).
   It de-interleaves gate/up into dense VRAM on upload and keeps the hot experts
   cached; validate against the CPU path (identical greedy output) before relying
   on it. The full device-resident CUDA *engine* is still being re-ported onto the

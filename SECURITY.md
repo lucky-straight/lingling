@@ -17,7 +17,7 @@ There are no releases yet. Only the latest commit on `main` receives fixes.
 
 ## Scope
 
-- The HTTP server (`aga-serve`, `lingling serve`): every request is untrusted
+- The HTTP server (`ling-serve`, `lingling serve`): every request is untrusted
   input.
 - Model loading: safetensors shards, `config.json`, quantization manifests
   and tokenizer files. Treat model directories from unknown sources as

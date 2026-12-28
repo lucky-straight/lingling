@@ -16,10 +16,10 @@
 #include <sstream>
 #include <thread>
 
-#include "aga/json.hpp"
-#include "aga/log.hpp"
+#include "ling/json.hpp"
+#include "ling/log.hpp"
 
-namespace aga {
+namespace ling {
 
 namespace {
 
@@ -313,7 +313,7 @@ void HttpServer::handle_connection(int client_fd) {
   try {
     it->second.handler(req, rw);
   } catch (const std::exception& e) {
-    AGA_ERROR("handler exception on %s %s: %s", req.method.c_str(), req.path.c_str(), e.what());
+    LING_ERROR("handler exception on %s %s: %s", req.method.c_str(), req.path.c_str(), e.what());
     if (!rw.streaming()) rw.error(500, "internal error", "server_error");
   }
 }
@@ -324,24 +324,24 @@ bool HttpServer::listen(const std::string& host, int port) {
   addr.sin_family = AF_INET;
   addr.sin_port = htons(static_cast<uint16_t>(port));
   if (port <= 0 || port > 65535 || inet_pton(AF_INET, addr_str.c_str(), &addr.sin_addr) != 1) {
-    AGA_ERROR("invalid listen address %s:%d (use an IPv4 address, e.g. 127.0.0.1)", host.c_str(), port);
+    LING_ERROR("invalid listen address %s:%d (use an IPv4 address, e.g. 127.0.0.1)", host.c_str(), port);
     return false;
   }
   loopback_ = is_loopback(addr_str);
 
   int server_fd = ::socket(AF_INET, SOCK_STREAM, 0);
-  if (server_fd < 0) { AGA_ERROR("socket() failed"); return false; }
+  if (server_fd < 0) { LING_ERROR("socket() failed"); return false; }
   int opt = 1;
   setsockopt(server_fd, SOL_SOCKET, SO_REUSEADDR, &opt, sizeof(opt));
 
   if (bind(server_fd, reinterpret_cast<sockaddr*>(&addr), sizeof(addr)) < 0) {
-    AGA_ERROR("bind(%s:%d) failed: %s", host.c_str(), port, std::strerror(errno));
+    LING_ERROR("bind(%s:%d) failed: %s", host.c_str(), port, std::strerror(errno));
     ::close(server_fd);
     return false;
   }
-  if (::listen(server_fd, 64) < 0) { AGA_ERROR("listen() failed"); ::close(server_fd); return false; }
+  if (::listen(server_fd, 64) < 0) { LING_ERROR("listen() failed"); ::close(server_fd); return false; }
 
-  AGA_INFO("HTTP server listening on %s:%d", addr_str.c_str(), port);
+  LING_INFO("HTTP server listening on %s:%d", addr_str.c_str(), port);
   while (true) {
     int client_fd = ::accept(server_fd, nullptr, nullptr);
     if (client_fd < 0) {
@@ -372,4 +372,4 @@ bool HttpServer::listen(const std::string& host, int port) {
   return true;
 }
 
-}  // namespace aga
+}  // namespace ling

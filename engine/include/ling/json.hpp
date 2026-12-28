@@ -9,7 +9,7 @@
 #include <string>
 #include <vector>
 
-namespace aga {
+namespace ling {
 
 class Json {
  public:
@@ -81,4 +81,4 @@ class Json {
   std::map<std::string, Json> obj_;
 };
 
-}  // namespace aga
+}  // namespace ling

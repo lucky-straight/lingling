@@ -9,9 +9,9 @@
 #include <string>
 #include <vector>
 
-#include "aga/dtype.hpp"
+#include "ling/dtype.hpp"
 
-namespace aga {
+namespace ling {
 
 struct ModelConfig {
   // Identity
@@ -110,4 +110,4 @@ struct ModelConfig {
   void validate() const;  // throws std::runtime_error on inconsistency
 };
 
-}  // namespace aga
+}  // namespace ling

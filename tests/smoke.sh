@@ -21,11 +21,11 @@ fail() { echo "FAIL: $*" >&2; exit 1; }
   --shared 1 --seed 11 > /dev/null
 "$PY" "$ROOT/tools/quantize.py" --src "$TMP/bf16" --out "$TMP/int4" --dtype int4 > /dev/null
 "$PY" "$ROOT/tools/quantize.py" --src "$TMP/bf16" --out "$TMP/int2" --dtype int2 > /dev/null
-"$BUILD/aga-fse-pack" "$TMP/int4" "$TMP/fse" > /dev/null 2>&1
+"$BUILD/ling-fse-pack" "$TMP/int4" "$TMP/fse" > /dev/null 2>&1
 
 gen() {
-  "$BUILD/aga-run" --model "$TMP/$1" --prompt "The quick brown fox" --max-tokens 16 \
-    --temp 0 --seed 1 2> "$TMP/$1.err" || { rc=$?; tail -5 "$TMP/$1.err" >&2; fail "$1: aga-run exited $rc"; }
+  "$BUILD/ling-run" --model "$TMP/$1" --prompt "The quick brown fox" --max-tokens 16 \
+    --temp 0 --seed 1 2> "$TMP/$1.err" || { rc=$?; tail -5 "$TMP/$1.err" >&2; fail "$1: ling-run exited $rc"; }
 }
 for m in bf16 int4 int2 fse; do
   a=$(gen "$m" | od -An -tx1); b=$(gen "$m" | od -An -tx1)
@@ -37,7 +37,7 @@ done
 echo "ok   fse output equals int4 (lossless)"
 
 PORT=$("$PY" -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1])')
-"$BUILD/aga-serve" --model "$TMP/int4" --host 127.0.0.1 --port "$PORT" > "$TMP/serve.log" 2>&1 &
+"$BUILD/ling-serve" --model "$TMP/int4" --host 127.0.0.1 --port "$PORT" > "$TMP/serve.log" 2>&1 &
 SPID=$!
 for _ in $(seq 1 100); do curl -s -o /dev/null "http://127.0.0.1:$PORT/health" && break; sleep 0.1; done
 [ "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$PORT/health")" = 200 ] || { cat "$TMP/serve.log" >&2; fail "server health"; }

@@ -12,7 +12,7 @@ inkling/                     (a HF snapshot dir)
 ```
 
 No `convert_hf.py`, no per-expert files, no re-quantization pass. Point
-`aga-serve --model <dir>` at the checkpoint and it streams.
+`ling-serve --model <dir>` at the checkpoint and it streams.
 
 ## How it reads
 
@@ -72,7 +72,7 @@ compute-bound instead of disk-bound.
 
 ### FSE (lossless rANS) — `lingling build int4-fse`
 
-`lingling build int4-fse` (which runs `aga-fse-pack <int4-dir> <out-dir>`, building
+`lingling build int4-fse` (which runs `ling-fse-pack <int4-dir> <out-dir>`, building
 the base int4 checkpoint first if needed) rewrites an int4 checkpoint with the **routed**
 expert weight tensors rANS-compressed: `X.weight` (U8 `[E, ebytes]`) becomes
 `X.weight.fse` (per-expert streams concatenated) + `X.weight.fse_off` (I64
@@ -81,15 +81,15 @@ stay raw. `quant.json` gains `"fse":1`. int4 nibbles are near-white, so the code
 hits ~1.37x (≈2.924 bpw on disk) — **~27% fewer bytes streamed per expert, and
 the decode is bit-identical to plain int4** (verified). On load the ExpertManager
 `pread`s each routed expert's stream and rANS-decodes it into a bounded LRU slab;
-the per-token dot then reads raw int4 from the slab. The codec (`aga/rans.hpp`)
+the per-token dot then reads raw int4 from the slab. The codec (`ling/rans.hpp`)
 carries integrity seals (both rANS states + stream position must close cleanly),
 so a corrupt read fails loudly rather than silently. GPU offload is disabled under
 FSE (decoded slab pointers aren't stable for the pointer-keyed VRAM cache).
 
 The int4 expert path serves through an **integer int8×int4 dot** (activation
 quantized to int8 once per projection, dotted in the integer domain with the
-zero-point folded out) — the fast CPU kernel. `AGA_NO_I8ACT=1` reverts to the
-fp32 path; `AGA_NO_SIMD=1` forces the scalar reference (both for A/B validation).
+zero-point folded out) — the fast CPU kernel. `LING_NO_I8ACT=1` reverts to the
+fp32 path; `LING_NO_SIMD=1` forces the scalar reference (both for A/B validation).
 
 ### Mixed precision by expert popularity (`--mixed`)
 
@@ -97,7 +97,7 @@ MoE routing is skewed — a minority of experts handle most tokens. Mixed precis
 exploits that to get **~int4 quality at ~int2 average size**: the hot experts stay
 int4, the cold tail drops to int2. Flow:
 
-1. **Calibrate**: `aga-run --freq-out expert_freq.json` runs a prompt and writes
+1. **Calibrate**: `ling-run --freq-out expert_freq.json` runs a prompt and writes
    per-(layer,expert) selection counts.
 2. **Quantize**: `quantize.py --mixed --freq expert_freq.json --hi-frac 0.15`
    splits each layer's experts into a `.hot` tier (int4, the top 15% by usage) and
@@ -113,14 +113,14 @@ Storage is the true sum (no double-storing): `int4·hot + int2·cold`. Raise
 
 ### Activation-aware quantization (`--imatrix`)
 
-`aga-run --imatrix-out imatrix.json` accumulates, per MoE layer, the sum of
+`ling-run --imatrix-out imatrix.json` accumulates, per MoE layer, the sum of
 squared activations over the expert-FFN input (post `mlp_norm`) across the
 calibration prompts — the columns inference actually drives hard. `quantize.py
 --imatrix imatrix.json` then biases the int2 per-expert codebook fit toward those
 columns (weighted Lloyd), spending its 4 levels where error is paid. This is
 **quantize-time only**: the stored format (codes + scale + codebook) and the CPU
 kernels are unchanged, so it is a free quality gain at serve time. Collect both
-in one pass: `aga-run … --freq-out expert_freq.json --imatrix-out imatrix.json`.
+in one pass: `ling-run … --freq-out expert_freq.json --imatrix-out imatrix.json`.
 
 ## Tensor names (Inkling)
 

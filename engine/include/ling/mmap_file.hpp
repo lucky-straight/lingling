@@ -10,7 +10,7 @@
 #include <cstdint>
 #include <string>
 
-namespace aga {
+namespace ling {
 
 class MmapFile {
  public:
@@ -60,4 +60,4 @@ class MmapFile {
   std::string error_;
 };
 
-}  // namespace aga
+}  // namespace ling

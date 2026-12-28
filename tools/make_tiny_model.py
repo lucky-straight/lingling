@@ -8,7 +8,7 @@ gibberish (random weights) but every code path runs: safetensors indexing,
 fused-expert slicing/streaming, sigmoid routing, sliding/global attention.
 
     python3 tools/make_tiny_model.py --out models/tiny
-    ./build/aga-run --model models/tiny --prompt "hi" --max-tokens 20
+    ./build/ling-run --model models/tiny --prompt "hi" --max-tokens 20
 """
 import argparse
 import json
@@ -17,7 +17,7 @@ import struct
 
 import numpy as np
 
-from aga_format import f32_to_bf16_bytes
+from ling_format import f32_to_bf16_bytes
 
 
 def rnd(shape, scale):

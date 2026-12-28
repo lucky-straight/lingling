@@ -16,10 +16,10 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 cd "$ROOT"
 
-SRC="${AGA_SRC:-}"                                  # existing HF checkpoint dir
-HF_ID="${AGA_MODEL_ID:-thinkingmachines/Inkling}"   # HF repo (informational)
-PORT="${AGA_PORT:-31020}"                           # server port shown in the card
-YES="${AGA_YES:-0}"                                 # non-interactive
+SRC="${LING_SRC:-}"                                  # existing HF checkpoint dir
+HF_ID="${LING_MODEL_ID:-thinkingmachines/Inkling}"   # HF repo (informational)
+PORT="${LING_PORT:-31020}"                           # server port shown in the card
+YES="${LING_YES:-0}"                                 # non-interactive
 DO_BUILD=1
 
 for arg in "$@"; do
@@ -34,10 +34,10 @@ Usage:
   ./setup.sh --skip-build don't (re)build the engine
 
 Environment:
-  AGA_SRC=DIR        existing HuggingFace Inkling checkpoint (for build/chat)
-  AGA_MODEL_ID=REPO  HF repo id (default $HF_ID)
-  AGA_PORT=N         server port shown in the card (default $PORT)
-  AGA_YES=1          same as --yes
+  LING_SRC=DIR        existing HuggingFace Inkling checkpoint (for build/chat)
+  LING_MODEL_ID=REPO  HF repo id (default $HF_ID)
+  LING_PORT=N         server port shown in the card (default $PORT)
+  LING_YES=1          same as --yes
 EOF
       exit 0 ;;
     --yes|-y) YES=1 ;;
@@ -46,9 +46,9 @@ EOF
     --tune) FORCE_TUNE=1 ;;
   esac
 done
-NO_TUNE="${NO_TUNE:-${AGA_NO_TUNE:-0}}"
+NO_TUNE="${NO_TUNE:-${LING_NO_TUNE:-0}}"
 FORCE_TUNE="${FORCE_TUNE:-0}"
-TARGET_TOKS="${AGA_TARGET_TOKS:-5}"
+TARGET_TOKS="${LING_TARGET_TOKS:-5}"
 
 # UI venv (rich + rich-pixels for the hero image / styled cards); degrades to
 # plain text if the packages can't be installed (offline, etc.).
@@ -68,7 +68,7 @@ ask() { # ask "prompt" "default"
   read -r -p "  $p${d:+ [$d]}: " a </dev/tty || true
   echo "${a:-$d}"
 }
-AGA="$ROOT/lingling"
+LING="$ROOT/lingling"
 
 # ==========================================================================
 #  Bootstrap
@@ -85,9 +85,9 @@ ui ok "python3 $(python3 --version 2>&1 | awk '{print $2}')"
 # io_uring (Linux) gives the expert prefetcher deep-queue async reads (optional).
 if [ "$(uname -s)" = "Linux" ]; then
   if [ -f /usr/include/liburing.h ] || ls /usr/lib*/liburing.so* >/dev/null 2>&1; then
-    ui ok "liburing present — io_uring available (opt-in: AGA_URING=1; best on NVMe)"
+    ui ok "liburing present — io_uring available (opt-in: LING_URING=1; best on NVMe)"
   else
-    ui note "liburing not found (optional; io_uring async reads, opt-in AGA_URING=1)"
+    ui note "liburing not found (optional; io_uring async reads, opt-in LING_URING=1)"
   fi
 fi
 
@@ -119,9 +119,9 @@ ui kv "recommended" "$REC" "$REC_WHY"
 
 ui step "3/5" "Engine"
 if [ "$DO_BUILD" = "1" ]; then
-  CUDA_FLAG="-DAGA_CUDA=OFF"
+  CUDA_FLAG="-DLING_CUDA=OFF"
   if [ "$HAVE_CUDA" = "1" ] && command -v nvcc >/dev/null 2>&1; then
-    [ "$(ask 'Build the CUDA backend? (y/n)' y)" = "y" ] && CUDA_FLAG="-DAGA_CUDA=ON"
+    [ "$(ask 'Build the CUDA backend? (y/n)' y)" = "y" ] && CUDA_FLAG="-DLING_CUDA=ON"
   fi
   # Build to a log; only surface it on failure. The CUDA device linker (nvlink)
   # prints harmless "Skipping incompatible librt/libpthread/libdl" warnings — it's
@@ -133,12 +133,12 @@ if [ "$DO_BUILD" = "1" ]; then
     grep -vE 'nvlink warning : Skipping incompatible' "$BLOG" | tail -30
     die "build failed (see $BLOG)"
   fi
-  ui ok "built aga-run, aga-serve, aga-fse-pack ($CUDA_FLAG)"
+  ui ok "built ling-run, ling-serve, ling-fse-pack ($CUDA_FLAG)"
 else
   ui warn "skipping build"
 fi
-[ -x "$ROOT/build/aga-run" ] || die "build did not produce ./build/aga-run"
-"$AGA" install 2>&1 | while read -r l; do ui ok "$l"; done || true
+[ -x "$ROOT/build/ling-run" ] || die "build did not produce ./build/ling-run"
+"$LING" install 2>&1 | while read -r l; do ui ok "$l"; done || true
 
 ui step "4/5" "Python tools"
 "$PY" -m pip install -q numpy >/dev/null 2>&1 || true
@@ -149,12 +149,12 @@ if [ -z "$SRC" ]; then
   "$PY" -m pip install -q huggingface_hub >/dev/null 2>&1 || true
   SRC="$("$PY" "$ROOT/tools/find_inkling.py" "$HF_ID" 2>/dev/null || true)"
 fi
-[ -n "$SRC" ] && [ -f "$SRC/config.json" ] && export AGA_SRC="$SRC" || SRC=""
+[ -n "$SRC" ] && [ -f "$SRC/config.json" ] && export LING_SRC="$SRC" || SRC=""
 HAVE_MODEL=0
 if [ -n "$SRC" ]; then ui ok "bf16 checkpoint: $SRC"; HAVE_MODEL=1; fi
 if ls -d "$ROOT"/models/inkling*/config.json >/dev/null 2>&1; then HAVE_MODEL=1; fi
-[ "$HAVE_MODEL" = 1 ] || ui warn "no checkpoint found — set AGA_SRC=/path/to/inkling to build/run"
-"$AGA" models 2>&1 | while read -r l; do ui note "$l"; done || true
+[ "$HAVE_MODEL" = 1 ] || ui warn "no checkpoint found — set LING_SRC=/path/to/inkling to build/run"
+"$LING" models 2>&1 | while read -r l; do ui note "$l"; done || true
 
 # NOTE: autotune is NOT run here — the measured sweep can take minutes on large
 # models and would block the terminal. It's a command you run when you want it:
@@ -164,9 +164,9 @@ if ls -d "$ROOT"/models/inkling*/config.json >/dev/null 2>&1; then HAVE_MODEL=1;
 # `--tune` on setup opts into running it now; otherwise it's just surfaced below.
 if [ "$HAVE_MODEL" = 1 ] && [ "$FORCE_TUNE" = 1 ] && [ "$NO_TUNE" != 1 ]; then
   ui step "tune" "Sizing active experts for ${TARGET_TOKS} tok/s (you asked with --tune)"
-  "$AGA" autotune --target "$TARGET_TOKS" 2>&1 | while read -r l; do ui note "$l"; done || true
-elif [ -f "$ROOT/.aga-tune" ]; then
-  ui ok "active-expert sizing present (.aga-tune) — chat/serve apply it; re-run: lingling autotune"
+  "$LING" autotune --target "$TARGET_TOKS" 2>&1 | while read -r l; do ui note "$l"; done || true
+elif [ -f "$ROOT/.ling-tune" ]; then
+  ui ok "active-expert sizing present (.ling-tune) — chat/serve apply it; re-run: lingling autotune"
 fi
 
 # ==========================================================================

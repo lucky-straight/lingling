@@ -1,4 +1,4 @@
-// aga-fse-pack — losslessly compress an int4 checkpoint's expert weights with
+// ling-fse-pack — losslessly compress an int4 checkpoint's expert weights with
 // the rANS codec, so each expert streams as ~27% fewer bytes off disk. The
 // packed weight tensor `X.weight` (dtype U8, shape [E, ebytes]) becomes:
 //   X.weight.fse      U8  [total]     — per-expert rANS streams, concatenated
@@ -7,7 +7,7 @@
 // tokenizer) is copied verbatim. Adds "fse":1 to quant.json. Shard structure is
 // preserved. The engine decodes each expert into its resident slab on load.
 //
-//   ./build/aga-fse-pack models/inkling-int4 models/inkling-int4-fse
+//   ./build/ling-fse-pack models/inkling-int4 models/inkling-int4-fse
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -18,10 +18,10 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-#include "aga/json.hpp"
-#include "aga/rans.hpp"
+#include "ling/json.hpp"
+#include "ling/rans.hpp"
 
-using namespace aga;
+using namespace ling;
 
 // Expert weight tensors we compress (fused [E, ebytes], one rANS stream/expert).
 static bool is_expert_weight(const std::string& n) {
@@ -150,7 +150,7 @@ static void copy_tree(const std::string& src, const std::string& dst) {
 }
 
 int main(int argc, char** argv) {
-  if (argc < 3) { std::fprintf(stderr, "usage: aga-fse-pack IN_DIR OUT_DIR\n"); return 2; }
+  if (argc < 3) { std::fprintf(stderr, "usage: ling-fse-pack IN_DIR OUT_DIR\n"); return 2; }
   std::string in = argv[1], real_out = argv[2];
   // Pack into a .partial dir and rename on success, so an interrupted pack (e.g.
   // an SSH/VPN drop) never leaves a half-written checkpoint that looks valid.
@@ -195,9 +195,9 @@ int main(int argc, char** argv) {
   // Finalize atomically: only now does the real output dir appear complete.
   rm_rf(real_out);
   if (rename(out.c_str(), real_out.c_str()) != 0) {
-    std::fprintf(stderr, "aga-fse-pack: could not finalize %s (rename failed)\n", real_out.c_str());
+    std::fprintf(stderr, "ling-fse-pack: could not finalize %s (rename failed)\n", real_out.c_str());
     return 1;
   }
-  std::fprintf(stderr, "aga-fse-pack: %d shards -> %s (experts rANS-compressed)\n", shards, real_out.c_str());
+  std::fprintf(stderr, "ling-fse-pack: %d shards -> %s (experts rANS-compressed)\n", shards, real_out.c_str());
   return 0;
 }

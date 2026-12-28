@@ -1,13 +1,13 @@
 #include <cstdint>
-#include "aga/generate.hpp"
+#include "ling/generate.hpp"
 
 #include <algorithm>
 #include <chrono>
 #include <cstdlib>
 
-#include "aga/log.hpp"
+#include "ling/log.hpp"
 
-namespace aga {
+namespace ling {
 
 GenerationResult generate(InferenceEngine& engine, const Tokenizer& tok,
                           const std::vector<int>& prompt_ids,
@@ -28,7 +28,7 @@ GenerationResult generate(InferenceEngine& engine, const Tokenizer& tok,
   // long cold-cache prefills are visible in the server log.
   using clock = std::chrono::steady_clock;
   const size_t N = prompt_ids.size();
-  AGA_INFO("prefill: %zu prompt tokens", N);
+  LING_INFO("prefill: %zu prompt tokens", N);
   auto t0 = clock::now();
   // Batched prefill: process the prompt in chunks, computing each chunk's MoE
   // expert-major (each expert's weights read once for all the chunk's tokens
@@ -37,7 +37,7 @@ GenerationResult generate(InferenceEngine& engine, const Tokenizer& tok,
   // Hardware-driven chunk: bound the batch scratch (~per-token bytes = SwiGLU
   // buffers over the intermediate dim + int8 activations) to a modest budget, and
   // clamp to [32, 512]. Bigger chunks amortize expert weight reads better; the cap
-  // keeps scratch small vs RAM. AGA_PREFILL_CHUNK overrides.
+  // keeps scratch small vs RAM. LING_PREFILL_CHUNK overrides.
   size_t chunk;
   {
     const int64_t per_tok = cfg.moe_intermediate * 6 + cfg.hidden_size * 2 + 4096;  // bytes/token
@@ -45,18 +45,18 @@ GenerationResult generate(InferenceEngine& engine, const Tokenizer& tok,
     size_t cap = per_tok > 0 ? static_cast<size_t>(budget / per_tok) : 128;
     cap = std::min<size_t>(512, std::max<size_t>(32, cap));
     chunk = cap;
-    if (const char* c = std::getenv("AGA_PREFILL_CHUNK")) { long v = std::atol(c); if (v > 0) chunk = (size_t)v; }
-    AGA_INFO("prefill chunk = %zu tokens (batched expert-major)", chunk);
+    if (const char* c = std::getenv("LING_PREFILL_CHUNK")) { long v = std::atol(c); if (v > 0) chunk = (size_t)v; }
+    LING_INFO("prefill chunk = %zu tokens (batched expert-major)", chunk);
   }
   for (size_t i = 0; i < N; i += chunk) {
     const size_t m = std::min(chunk, N - i);
     auto tt = clock::now();
     engine.forward_batch(&prompt_ids[i], (int)m, (i + m == N) ? logits.data() : nullptr);
     double dt = std::chrono::duration<double>(clock::now() - tt).count();
-    AGA_INFO("prefill %zu/%zu (%.2fs/tok, batch=%zu)", i + m, N, dt / m, m);
+    LING_INFO("prefill %zu/%zu (%.2fs/tok, batch=%zu)", i + m, N, dt / m, m);
   }
   result.prefill_s = std::chrono::duration<double>(clock::now() - t0).count();
-  AGA_INFO("prefill done in %.1fs; generating...", result.prefill_s);
+  LING_INFO("prefill done in %.1fs; generating...", result.prefill_s);
   result.prompt_tokens = static_cast<int>(N);
 
   // Pin the hot working set established by the prompt so streaming cold experts
@@ -81,17 +81,17 @@ GenerationResult generate(InferenceEngine& engine, const Tokenizer& tok,
   // samples at that position (verified against a copy of the raw logits, since
   // Sampler mutates in place), so the output is bit-identical to plain decode for
   // greedy and distribution-identical for sampling. Gated on spec_capable()
-  // (int4 experts, no short-conv state to unwind); AGA_NO_SPEC disables it.
-  // OPT-IN (AGA_SPEC=1): each round runs a batched forward of K+1 tokens with a
+  // (int4 experts, no short-conv state to unwind); LING_NO_SPEC disables it.
+  // OPT-IN (LING_SPEC=1): each round runs a batched forward of K+1 tokens with a
   // per-position lm_head, and rejected drafts stream extra experts — so it only
   // pays off when acceptance is high (repetitive/structured text) AND decode is
   // I/O-bound. On free-form prose or compute-bound decode it is a net slowdown,
   // so it is OFF by default; enable it and measure with `lingling evaluate`.
-  const bool spec = engine.spec_capable() && std::getenv("AGA_SPEC");
+  const bool spec = engine.spec_capable() && std::getenv("LING_SPEC");
   int spec_k = 4;  // drafted tokens per round
-  if (const char* c = std::getenv("AGA_SPEC_K")) { int v = std::atoi(c); if (v >= 0) spec_k = v; }
+  if (const char* c = std::getenv("LING_SPEC_K")) { int v = std::atoi(c); if (v >= 0) spec_k = v; }
   const int max_ng = 3;  // longest context n-gram to match for the draft
-  if (spec) AGA_INFO("decode: speculative on (k=%d)", spec_k);
+  if (spec) LING_INFO("decode: speculative on (k=%d)", spec_k);
 
   auto gt0 = clock::now();
   auto st_before = engine.expert_stats();
@@ -195,12 +195,12 @@ GenerationResult generate(InferenceEngine& engine, const Tokenizer& tok,
     std::copy_n(&all_logits[(size_t)acc * cfg.vocab_size], cfg.vocab_size, logits.data());
   }
   double gs = std::chrono::duration<double>(clock::now() - gt0).count();
-  AGA_INFO("generated %d tokens in %.1fs (%.2f tok/s)", result.completion_tokens, gs,
+  LING_INFO("generated %d tokens in %.1fs (%.2f tok/s)", result.completion_tokens, gs,
            result.completion_tokens / (gs > 0 ? gs : 1));
   if (spec && rounds > 0) {
     // tokens-per-model-forward > 1 means we emitted more tokens than we paid
     // expert-I/O rounds for — the speculative win. accept% is draft quality.
-    AGA_INFO("decode speculative: %.0f%% drafts accepted (%llu/%llu) | %.2f tokens/forward over %llu rounds",
+    LING_INFO("decode speculative: %.0f%% drafts accepted (%llu/%llu) | %.2f tokens/forward over %llu rounds",
              drafted ? 100.0 * accepted_toks / drafted : 0.0,
              (unsigned long long)accepted_toks, (unsigned long long)drafted,
              model_pos ? (double)result.completion_tokens / model_pos : 1.0,
@@ -225,14 +225,14 @@ GenerationResult generate(InferenceEngine& engine, const Tokenizer& tok,
     result.decode_p50_ms = pct(0.50); result.decode_p90_ms = pct(0.90); result.decode_p99_ms = pct(0.99);
     result.expert_hit_rate = acqs ? (double)hits / acqs : 1.0;
     result.decode_gb_streamed = gb;
-    AGA_INFO("decode latency ms: p50=%.0f p90=%.0f p99=%.0f max=%.0f%s",
+    LING_INFO("decode latency ms: p50=%.0f p90=%.0f p99=%.0f max=%.0f%s",
              pct(0.50), pct(0.90), pct(0.99), s.back(),
              pct(0.99) > 3 * pct(0.50) ? "  (cold-load tail — warm up / raise the cache / pin)" : "");
-    AGA_INFO("decode experts: hit %.0f%% (%llu/%llu) | %.1f loads/tok | %.2f GB streamed (%.1f MB/tok)",
+    LING_INFO("decode experts: hit %.0f%% (%llu/%llu) | %.1f loads/tok | %.2f GB streamed (%.1f MB/tok)",
              acqs ? 100.0 * hits / acqs : 100.0, (unsigned long long)hits, (unsigned long long)acqs,
              (double)loads / nt, gb, gb * 1e3 / nt);
   }
   return result;
 }
 
-}  // namespace aga
+}  // namespace ling

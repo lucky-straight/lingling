@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # The checkpoint loader must reject corrupted or inconsistent model files with
 # an error message, never crash. Each case corrupts a fresh copy of a tiny
-# model and expects aga-run to exit with a plain error (no signal), then a
-# fuzz pass mutates safetensors headers at random. Build with -DAGA_ASAN=ON to
+# model and expects ling-run to exit with a plain error (no signal), then a
+# fuzz pass mutates safetensors headers at random. Build with -DLING_ASAN=ON to
 # also catch out-of-bounds reads that would not crash.
 #
 # Usage: tests/loader_validation.sh <build-dir> [python] [fuzz-iterations]
@@ -20,11 +20,11 @@ fail() { echo "FAIL: $*" >&2; exit 1; }
 "$PY" "$ROOT/tools/make_tiny_model.py" --out "$TMP/bf16" --layers 3 --experts 4 --active 2 \
   --shared 1 --seed 5 > /dev/null
 "$PY" "$ROOT/tools/quantize.py" --src "$TMP/bf16" --out "$TMP/int4" --dtype int4 > /dev/null
-"$BUILD/aga-fse-pack" "$TMP/int4" "$TMP/fse" > /dev/null 2>&1
+"$BUILD/ling-fse-pack" "$TMP/int4" "$TMP/fse" > /dev/null 2>&1
 
 run() {  # run <model-dir>: prints the exit code
   local rc=0
-  "$BUILD/aga-run" --model "$1" --prompt "hi" --max-tokens 2 --temp 0 --seed 1 \
+  "$BUILD/ling-run" --model "$1" --prompt "hi" --max-tokens 2 --temp 0 --seed 1 \
     > "$TMP/out" 2> "$TMP/err" || rc=$?
   echo "$rc"
 }
@@ -123,7 +123,7 @@ EOF
 expect_error "FSE offsets past the blob" "$TMP/c" "fse_off"
 
 # Fuzz: random byte mutations inside one shard's header must never crash.
-"$PY" - "$TMP" "$FUZZ" "$BUILD/aga-run" <<'EOF'
+"$PY" - "$TMP" "$FUZZ" "$BUILD/ling-run" <<'EOF'
 import os, random, shutil, struct, subprocess, sys
 tmp, iters, exe = sys.argv[1], int(sys.argv[2]), sys.argv[3]
 rng = random.Random(1234)

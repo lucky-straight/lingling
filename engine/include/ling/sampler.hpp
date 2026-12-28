@@ -4,7 +4,7 @@
 #include <random>
 #include <vector>
 
-namespace aga {
+namespace ling {
 
 struct SamplingParams {
   float    temperature = 0.7f;   // 0 => greedy/argmax
@@ -28,4 +28,4 @@ class Sampler {
   std::mt19937_64 rng_;
 };
 
-}  // namespace aga
+}  // namespace ling

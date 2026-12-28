@@ -1,14 +1,14 @@
 #include <cstdint>
 #include <memory>
-#include "aga/engine.hpp"
+#include "ling/engine.hpp"
 
 #include <stdexcept>
 
-#include "aga/device.hpp"
-#include "aga/log.hpp"
-#include "aga/model.hpp"
+#include "ling/device.hpp"
+#include "ling/log.hpp"
+#include "ling/model.hpp"
 
-namespace aga {
+namespace ling {
 
 // ---------------------------------------------------------------------------
 // CPU engine: wraps Model + a single SequenceState.
@@ -61,15 +61,15 @@ class CpuEngine : public InferenceEngine {
 };
 }  // namespace
 
-// Provided by engine/cuda/cuda_engine.cu when built with -DAGA_CUDA.
-#if defined(AGA_HAVE_CUDA)
+// Provided by engine/cuda/cuda_engine.cu when built with -DLING_CUDA.
+#if defined(LING_HAVE_CUDA)
 std::unique_ptr<InferenceEngine> make_cuda_engine(const std::string& model_dir);
 #endif
 
 std::unique_ptr<InferenceEngine> InferenceEngine::load(const std::string& model_dir,
                                                        const std::string& device) {
   std::string want = device;
-#if defined(AGA_HAVE_CUDA)
+#if defined(LING_HAVE_CUDA)
   const bool cuda_built = true;
 #else
   const bool cuda_built = false;
@@ -83,17 +83,17 @@ std::unique_ptr<InferenceEngine> InferenceEngine::load(const std::string& model_
   if (want == "auto") want = "cpu";
 
   if (want == "cuda") {
-#if defined(AGA_HAVE_CUDA)
+#if defined(LING_HAVE_CUDA)
     if (!gpu_present) throw std::runtime_error("device=cuda requested but no GPU detected");
-    AGA_INFO("engine: CUDA backend");
+    LING_INFO("engine: CUDA backend");
     return make_cuda_engine(model_dir);
 #else
-    throw std::runtime_error("device=cuda requested but binary was built without -DAGA_CUDA");
+    throw std::runtime_error("device=cuda requested but binary was built without -DLING_CUDA");
 #endif
   }
 
-  AGA_INFO("engine: CPU backend");
+  LING_INFO("engine: CPU backend");
   return std::make_unique<CpuEngine>(Model::load(model_dir));
 }
 
-}  // namespace aga
+}  // namespace ling

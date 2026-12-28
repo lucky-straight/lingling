@@ -1,5 +1,5 @@
 #include <memory>
-#include "aga/tokenizer.hpp"
+#include "ling/tokenizer.hpp"
 
 #include <dirent.h>
 
@@ -18,10 +18,10 @@
 #include <stdexcept>
 #include <unordered_map>
 
-#include "aga/json.hpp"
-#include "aga/log.hpp"
+#include "ling/json.hpp"
+#include "ling/log.hpp"
 
-namespace aga {
+namespace ling {
 
 // ---------------------------------------------------------------------------
 // GPT-2 byte<->unicode table. Maps every byte to a printable unicode code point
@@ -115,7 +115,7 @@ class BpeTokenizer : public Tokenizer {
       }
     }
     vocab_size_ = static_cast<int>(id_to_token_.size());
-    AGA_INFO("BPE tokenizer: %d tokens, %zu merges", vocab_size_, merge_rank_.size());
+    LING_INFO("BPE tokenizer: %d tokens, %zu merges", vocab_size_, merge_rank_.size());
   }
 
   std::vector<int> encode(const std::string& text, bool add_bos) const override {
@@ -303,7 +303,7 @@ class TiktokenTokenizer : public Tokenizer {
     }
     load_special_tokens(model_dir);
     vocab_size_ = std::max(max_id + 1, (int)cfg.vocab_size);
-    AGA_INFO("tiktoken tokenizer: %zu ranks, %zu special tokens, vocab=%d",
+    LING_INFO("tiktoken tokenizer: %zu ranks, %zu special tokens, vocab=%d",
              ranks_.size(), id_to_special_.size(), vocab_size_);
   }
 
@@ -503,8 +503,8 @@ std::unique_ptr<Tokenizer> Tokenizer::load(const std::string& model_dir,
   const std::string path = model_dir + "/tokenizer.json";
   std::ifstream probe(path);
   if (probe) return std::make_unique<BpeTokenizer>(path, cfg);
-  AGA_WARN("no tiktoken/tokenizer.json found; falling back to byte tokenizer");
+  LING_WARN("no tiktoken/tokenizer.json found; falling back to byte tokenizer");
   return std::make_unique<BytesTokenizer>(cfg);
 }
 
-}  // namespace aga
+}  // namespace ling

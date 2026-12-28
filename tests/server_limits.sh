@@ -45,7 +45,7 @@ start() {  # start <logfile> [env...] -- [args...]
   local log=$1; shift
   local envs=(); while [ $# -gt 0 ] && [ "$1" != "--" ]; do envs+=("$1"); shift; done; shift
   PORT=$(free_port)
-  env ${envs[@]+"${envs[@]}"} "$BUILD/aga-serve" --model "$TMP/m" --port "$PORT" "$@" > "$log" 2>&1 &
+  env ${envs[@]+"${envs[@]}"} "$BUILD/ling-serve" --model "$TMP/m" --port "$PORT" "$@" > "$log" 2>&1 &
   SPID=$!; PIDS+=("$SPID")
   for _ in $(seq 1 100); do
     curl -s -o /dev/null "http://127.0.0.1:$PORT/health" && return 0
@@ -122,7 +122,7 @@ n0=$(pt ""); n1=$(pt "<|message_system|>")
 ok "special tokens in user content are plain text"
 
 # --- bearer token, CORS opt-in --------------------------------------------------
-start "$TMP/b.log" AGA_API_TOKEN=s3cret -- --cors-origin https://app.example
+start "$TMP/b.log" LING_API_TOKEN=s3cret -- --cors-origin https://app.example
 [ "$(code "$(URL /health)")" = 200 ] || fail "health must stay open"
 [ "$(code "$(URL /v1/models)")" = 401 ] || fail "no token"
 [ "$(code -H 'Authorization: Bearer wrong' "$(URL /v1/models)")" = 401 ] || fail "wrong token"
@@ -147,9 +147,17 @@ ok "client disconnects mid-stream"
 
 # --- exposed without a token: warning ------------------------------------------
 start "$TMP/c.log" -- --host 0.0.0.0 --max-queue 0
-grep -q "without AGA_API_TOKEN" "$TMP/c.log" || fail "no warning when exposed without token"
+grep -q "without LING_API_TOKEN" "$TMP/c.log" || fail "no warning when exposed without token"
 [ "$(code -H 'Host: attacker.example' "$(URL /health)")" = 200 ] || fail "Host check must only apply on loopback"
 [ "$(code -H 'Content-Type: application/json' -d "$CHAT" "$(URL /v1/chat/completions)")" = 200 ] || fail "--max-queue 0 must still serve an idle engine"
 ok "warning when exposed without a token; --max-queue 0 serves an idle engine"
+
+# --- pre-rename variable: refuse to start ----------------------------------------
+# The token used to be AGA_API_TOKEN. Ignoring it would serve without auth.
+rc=0; AGA_API_TOKEN=s3cret "$BUILD/ling-serve" --model "$TMP/m" --port "$PORT" > "$TMP/d.log" 2>&1 || rc=$?
+[ "$rc" = 2 ] || fail "ling-serve with AGA_API_TOKEN set must exit 2 (got $rc)"
+grep -q "AGA_API_TOKEN is no longer read; rename it to LING_API_TOKEN" "$TMP/d.log" || fail "no rename hint for AGA_API_TOKEN"
+grep -q "s3cret" "$TMP/d.log" && fail "the old variable's value was printed"
+ok "a leftover AGA_ variable stops the server and names its LING_ replacement"
 
 echo "server_limits: all checks passed"

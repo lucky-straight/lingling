@@ -1,10 +1,10 @@
 #include <cstdint>
-#include "aga/sampler.hpp"
+#include "ling/sampler.hpp"
 
 #include <algorithm>
 #include <cmath>
 
-namespace aga {
+namespace ling {
 
 Sampler::Sampler(const SamplingParams& p) : p_(p) {
   if (p_.seed == 0) {
@@ -76,4 +76,4 @@ int Sampler::sample(float* logits, int n, const std::vector<int>& history) {
   return cand.back().second;
 }
 
-}  // namespace aga
+}  // namespace ling

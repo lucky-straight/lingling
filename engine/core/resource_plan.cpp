@@ -1,12 +1,12 @@
-#include "aga/resource_plan.hpp"
+#include "ling/resource_plan.hpp"
 
 #include <algorithm>
 #include <cstdio>
 #include <thread>
 
-#include "aga/threadpool.hpp"
+#include "ling/threadpool.hpp"
 
-namespace aga {
+namespace ling {
 
 static std::string human(size_t bytes) {
   char b[32];
@@ -84,8 +84,8 @@ std::vector<std::string> ResourcePlan::report() const {
   out.push_back(b);
   if (total_vram > 0) {
     std::snprintf(b, sizeof(b),
-                  "  GPU present (%s VRAM): with a -DAGA_CUDA=ON build the expert FFN is "
-                  "offloaded automatically (VRAM-cached int4, scales with the card; AGA_GPU=0 to disable).",
+                  "  GPU present (%s VRAM): with a -DLING_CUDA=ON build the expert FFN is "
+                  "offloaded automatically (VRAM-cached int4, scales with the card; LING_GPU=0 to disable).",
                   human(total_vram).c_str());
     out.push_back(b);
   }
@@ -100,4 +100,4 @@ std::vector<std::string> ResourcePlan::report() const {
   return out;
 }
 
-}  // namespace aga
+}  // namespace ling

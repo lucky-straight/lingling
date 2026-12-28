@@ -1,4 +1,4 @@
-// aga-run — load a model and generate from a prompt, streaming to stdout.
+// ling-run — load a model and generate from a prompt, streaming to stdout.
 #include <algorithm>
 #include <atomic>
 #include <chrono>
@@ -17,13 +17,14 @@
 #include <sys/ioctl.h>
 #include <sys/stat.h>
 
-#include "aga/engine.hpp"
-#include "aga/generate.hpp"
-#include "aga/log.hpp"
-#include "aga/sampler.hpp"
-#include "aga/tokenizer.hpp"
+#include "ling/engine.hpp"
+#include "ling/generate.hpp"
+#include "ling/legacy_env.hpp"
+#include "ling/log.hpp"
+#include "ling/sampler.hpp"
+#include "ling/tokenizer.hpp"
 
-using namespace aga;
+using namespace ling;
 
 int run_self_check(const std::string& model_dir);  // defined in selfcheck.cpp
 
@@ -62,18 +63,18 @@ class Spinner {
 // A serving profile is a bundle of runtime knobs; explicit env always wins.
 static void apply_profile(const std::string& profile, std::string& device) {
   // The full CUDA *engine* is still a stub; GPU acceleration comes from the MoE
-  // offload seam (AGA_GPU=1), which runs on top of the CPU engine. So profiles
+  // offload seam (LING_GPU=1), which runs on top of the CPU engine. So profiles
   // pin the CPU engine (an explicit --device cuda still overrides) and only turn
   // on the offload + tune the cache.
   if (device == "auto") device = "cpu";
   auto set_default = [](const char* k, const char* v) { if (!std::getenv(k)) setenv(k, v, 1); };
-  // NB: GPU MoE offload (AGA_GPU) is NOT auto-enabled — the CUDA kernel does not
+  // NB: GPU MoE offload (LING_GPU) is NOT auto-enabled — the CUDA kernel does not
   // yet handle interleaved gate/up and is unvalidated, so it would corrupt output.
-  // Set AGA_GPU=1 yourself only when the GPU path has been validated.
+  // Set LING_GPU=1 yourself only when the GPU path has been validated.
   if (profile == "fullspeed") {
-    set_default("AGA_RAM_FRACT", "0.95");
+    set_default("LING_RAM_FRACT", "0.95");
   } else {  // balanced / fullquality
-    set_default("AGA_RAM_FRACT", "0.90");
+    set_default("LING_RAM_FRACT", "0.90");
   }
 }
 
@@ -248,7 +249,7 @@ static int chat_repl(InferenceEngine& engine, const Tokenizer& tok,
         gen, decode_s, gen / (decode_s > 0 ? decode_s : 1),
         (long long)engine.position(), (long long)max_ctx,
         acq ? 100.0 * hit / acq : 100.0, gb, gen ? gb * 1e3 / gen : 0.0,
-        (acq && 100.0 * hit / acq < 80.0) ? "  ← I/O-bound: try int4-fse / AGA_TOPK=3 / int2" : "");
+        (acq && 100.0 * hit / acq < 80.0) ? "  ← I/O-bound: try int4-fse / LING_TOPK=3 / int2" : "");
     if (watch) render_live_heatmap(engine);  // show the routing schema evolve
   }
   std::fprintf(stderr, "\n  bye.\n");
@@ -366,7 +367,7 @@ static int evaluate(InferenceEngine& engine, const Tokenizer& tok,
 // target on THIS hardware, losing the least precision. Decode is I/O-bound, so
 // time/token ≈ a + b·(experts/token): measure at full-k and half-k, fit the
 // line, solve for the target, and keep the LARGEST expert count that reaches it
-// (dropping only the lowest-gate-weight experts). Writes AGA_TOPK to `tune_out`
+// (dropping only the lowest-gate-weight experts). Writes LING_TOPK to `tune_out`
 // so `lingling chat/serve` apply it automatically.
 // ---------------------------------------------------------------------------
 // Write the tune result (or a full-precision marker) that chat/serve source.
@@ -375,7 +376,7 @@ static void write_tune(const std::string& path, int64_t rec, int64_t k) {
   FILE* f = std::fopen(path.c_str(), "w");
   if (!f) return;
   if (rec >= k || rec < 1) std::fprintf(f, "# autotune: full precision (no expert cap)\n");
-  else std::fprintf(f, "AGA_TOPK=%lld\n", (long long)rec);
+  else std::fprintf(f, "LING_TOPK=%lld\n", (long long)rec);
   std::fclose(f);
 }
 
@@ -426,7 +427,7 @@ static int autotune(InferenceEngine& engine, const Tokenizer& tok,
                   "│             that fits RAM, QUANTIZE (int2/mixed) — fewer bytes per expert, not fewer experts.\n",
                   size_gb, (long long)std::max<int64_t>(1, want), (long long)keff_floor, qminB, "550");
     write_tune(tune_out, rec, k);
-    if (rec < k) std::printf("│ saved       AGA_TOPK=%lld → applied by chat/serve\n", (long long)rec);
+    if (rec < k) std::printf("│ saved       LING_TOPK=%lld → applied by chat/serve\n", (long long)rec);
     std::printf("└──────────────────────────────────────────────────────────────\n");
     std::fflush(stdout);
     return 0;
@@ -517,7 +518,7 @@ static int autotune(InferenceEngine& engine, const Tokenizer& tok,
   // Persist only a reduction that actually helps AND keeps quality — never
   // silently drop below the quality floor.
   write_tune(tune_out, (reachable ? rec : k), k);
-  if (rec < k && reachable) std::printf("│ saved       AGA_TOPK=%lld → applied automatically by chat/serve\n", (long long)rec);
+  if (rec < k && reachable) std::printf("│ saved       LING_TOPK=%lld → applied automatically by chat/serve\n", (long long)rec);
   if (!reachable) {
     std::printf("│ NOTIFY      can't hit %.1f tok/s without dropping below top-%lld (~%.0fB), which\n"
                 "│             wrecks quality. Reducing experts cuts I/O but they still STREAM from the\n"
@@ -628,7 +629,7 @@ static int doctor(InferenceEngine& engine, const Tokenizer& tok, const std::stri
                 DEC ? gb / DEC : 0.0, mbps > 0 ? mbps : eff_bw,
                 (DEC && gb > 0) ? (mbps > 0 ? mbps : eff_bw) / (gb / DEC * 1e3) : toks);
     std::printf("│          Fix = stream FEWER bytes: build int2 / mixed (fit RAM) or int4-fse,\n");
-    std::printf("│          and/or AGA_TOPK to run fewer experts. It is NOT hung — just slow.\n");
+    std::printf("│          and/or LING_TOPK to run fewer experts. It is NOT hung — just slow.\n");
   } else {
     std::printf("│ VERDICT  compute-bound — the working set fits; this is about as fast as it gets.\n");
   }
@@ -639,7 +640,7 @@ static int doctor(InferenceEngine& engine, const Tokenizer& tok, const std::stri
 
 static void usage() {
   std::fprintf(stderr,
-      "Usage: aga-run --model DIR (--prompt TEXT | --chat) [options]\n"
+      "Usage: ling-run --model DIR (--prompt TEXT | --chat) [options]\n"
       "  --model DIR        model directory (native Inkling checkpoint)\n"
       "  --prompt TEXT      one-shot prompt text\n"
       "  --chat             interactive multi-turn chat REPL (streams + per-turn stats)\n"
@@ -670,6 +671,7 @@ static const char* arg(int argc, char** argv, int& i) {
 }
 
 int main(int argc, char** argv) {
+  if (ling::reject_legacy_env("ling-run")) return 2;
   std::string model_dir, prompt, device = "auto", token_ids, profile, effort = "0.7", freq_out, imatrix_out, tune_out;
   GenerationOptions opts;
   opts.max_tokens = 128;
@@ -717,9 +719,9 @@ int main(int argc, char** argv) {
   if (do_eval && !max_tokens_set) opts.max_tokens = 64;  // modest decode run for the benchmark
 
   // Quiet by default on an interactive terminal (hide the INFO startup logs and
-  // show a spinner); --verbose keeps them; AGA_LOG_LEVEL still overrides.
+  // show a spinner); --verbose keeps them; LING_LOG_LEVEL still overrides.
   const bool tty_err = isatty(fileno(stderr));
-  const bool quiet = quiet_flag == 1 || (quiet_flag == -1 && tty_err && !std::getenv("AGA_LOG_LEVEL"));
+  const bool quiet = quiet_flag == 1 || (quiet_flag == -1 && tty_err && !std::getenv("LING_LOG_LEVEL"));
   if (quiet) set_log_level(LogLevel::Warn);
 
   try {
@@ -741,7 +743,7 @@ int main(int argc, char** argv) {
     } else {
       prompt_ids = tok->encode(prompt, opts.add_bos);
     }
-    if (!quiet) std::fprintf(stderr, "[aga] prompt: %zu tokens\n", prompt_ids.size());
+    if (!quiet) std::fprintf(stderr, "[ling] prompt: %zu tokens\n", prompt_ids.size());
 
     auto t0 = std::chrono::steady_clock::now();
     Spinner think("Inkling is thinking…", quiet && tty_err);
@@ -756,23 +758,23 @@ int main(int argc, char** argv) {
     double secs = std::chrono::duration<double>(t1 - t0).count();
 
     std::fputc('\n', stdout);
-    std::fprintf(stderr, "[aga] %d tokens in %.2fs (%.2f tok/s), finish=%s\n",
+    std::fprintf(stderr, "[ling] %d tokens in %.2fs (%.2f tok/s), finish=%s\n",
                  result.completion_tokens, secs,
                  result.completion_tokens / (secs > 0 ? secs : 1), result.finish_reason.c_str());
 
     if (!freq_out.empty()) {
       engine->dump_expert_frequencies(freq_out);
-      std::fprintf(stderr, "[aga] expert frequencies -> %s\n", freq_out.c_str());
+      std::fprintf(stderr, "[ling] expert frequencies -> %s\n", freq_out.c_str());
     }
     if (!imatrix_out.empty()) {
       engine->dump_imatrix(imatrix_out);
-      std::fprintf(stderr, "[aga] importance matrix -> %s\n", imatrix_out.c_str());
+      std::fprintf(stderr, "[ling] importance matrix -> %s\n", imatrix_out.c_str());
     }
 
     if (show_stats) {
       auto s = engine->expert_stats();
       std::fprintf(stderr,
-          "[aga] experts: acquires=%llu hits=%llu misses=%llu evictions=%llu "
+          "[ling] experts: acquires=%llu hits=%llu misses=%llu evictions=%llu "
           "prefetches=%llu resident=%zu/%zu (%.2f GB) pinned=%zu\n",
           (unsigned long long)s.acquires, (unsigned long long)s.hits,
           (unsigned long long)s.misses, (unsigned long long)s.evictions,
@@ -780,7 +782,7 @@ int main(int argc, char** argv) {
           s.resident_bytes / 1e9, s.pinned);
     }
   } catch (const std::exception& e) {
-    std::fprintf(stderr, "[aga] error: %s\n", e.what());
+    std::fprintf(stderr, "[ling] error: %s\n", e.what());
     return 1;
   }
   return 0;

@@ -1,4 +1,4 @@
-// gpu_ops.cu — CUDA execution backend (compiled only with -DAGA_CUDA=ON).
+// gpu_ops.cu — CUDA execution backend (compiled only with -DLING_CUDA=ON).
 //
 // STATUS: V2 milestone. This provides device management + a working FP32 GEMV
 // and the plumbing to move an expert's weights VRAM<->RAM, mirroring the CPU
@@ -10,16 +10,16 @@
 
 #include <cstdio>
 
-#include "aga/ops.hpp"
+#include "ling/ops.hpp"
 
-namespace aga {
+namespace ling {
 namespace cuda {
 
-#define AGA_CUDA_CHECK(expr)                                                  \
+#define LING_CUDA_CHECK(expr)                                                  \
   do {                                                                        \
     cudaError_t _e = (expr);                                                  \
     if (_e != cudaSuccess) {                                                  \
-      std::fprintf(stderr, "[aga cuda] %s: %s\n", #expr, cudaGetErrorString(_e)); \
+      std::fprintf(stderr, "[ling cuda] %s: %s\n", #expr, cudaGetErrorString(_e)); \
     }                                                                         \
   } while (0)
 
@@ -30,16 +30,16 @@ bool available() {
 
 void* device_alloc(size_t bytes) {
   void* p = nullptr;
-  AGA_CUDA_CHECK(cudaMalloc(&p, bytes));
+  LING_CUDA_CHECK(cudaMalloc(&p, bytes));
   return p;
 }
-void device_free(void* p) { if (p) AGA_CUDA_CHECK(cudaFree(p)); }
+void device_free(void* p) { if (p) LING_CUDA_CHECK(cudaFree(p)); }
 
 void upload(void* dst, const void* src, size_t bytes, cudaStream_t s) {
-  AGA_CUDA_CHECK(cudaMemcpyAsync(dst, src, bytes, cudaMemcpyHostToDevice, s));
+  LING_CUDA_CHECK(cudaMemcpyAsync(dst, src, bytes, cudaMemcpyHostToDevice, s));
 }
 void download(void* dst, const void* src, size_t bytes, cudaStream_t s) {
-  AGA_CUDA_CHECK(cudaMemcpyAsync(dst, src, bytes, cudaMemcpyDeviceToHost, s));
+  LING_CUDA_CHECK(cudaMemcpyAsync(dst, src, bytes, cudaMemcpyDeviceToHost, s));
 }
 
 // y[rows] = W[rows,cols] @ x[cols], FP32. One warp reduces one output row.
@@ -70,4 +70,4 @@ void gemv_f32(const float* dW, const float* dx, float* dy, int rows, int cols,
 }
 
 }  // namespace cuda
-}  // namespace aga
+}  // namespace ling

@@ -1,12 +1,12 @@
-#include "aga/config.hpp"
+#include "ling/config.hpp"
 
 #include <fstream>
 #include <sstream>
 #include <stdexcept>
 
-#include "aga/json.hpp"
+#include "ling/json.hpp"
 
-namespace aga {
+namespace ling {
 
 static std::string read_file(const std::string& path) {
   std::ifstream f(path, std::ios::binary);
@@ -200,4 +200,4 @@ std::string ModelConfig::to_json() const {
   return j.dump(2);
 }
 
-}  // namespace aga
+}  // namespace ling

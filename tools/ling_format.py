@@ -1,12 +1,12 @@
-"""aga_format.py — writer for the lingling on-disk weight container.
+"""ling_format.py — writer for the lingling on-disk weight container.
 
-Mirrors engine/include/aga/weights_format.hpp exactly. A weight file is a flat
+Mirrors engine/include/ling/weights_format.hpp exactly. A weight file is a flat
 sequence of 128-byte tensor headers, each followed by data [+ scales [+ zeros]].
 """
 import struct
 import numpy as np
 
-# DType enum — must match aga::DType in engine/include/aga/dtype.hpp
+# DType enum — must match ling::DType in engine/include/ling/dtype.hpp
 DT_F32 = 0
 DT_F16 = 1
 DT_BF16 = 2

@@ -10,9 +10,9 @@
 #include <stdexcept>
 #include <string>
 
-#include "aga/engine.hpp"
+#include "ling/engine.hpp"
 
-namespace aga {
+namespace ling {
 
 std::unique_ptr<InferenceEngine> make_cuda_engine(const std::string& /*model_dir*/) {
   throw std::runtime_error(
@@ -20,4 +20,4 @@ std::unique_ptr<InferenceEngine> make_cuda_engine(const std::string& /*model_dir
       "use --device cpu (the intended backend for small-VRAM + large-RAM hosts).");
 }
 
-}  // namespace aga
+}  // namespace ling

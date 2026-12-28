@@ -174,7 +174,7 @@ def cmd_card(model, port, rec="balanced", have_model="1"):
             ("lingling chat autotune --size 10", "chat with ~10B active params (sizes the experts first)",
              "--size B = ~B billion active (instant) · --target N = size for N tok/s (measured)"),
             ("lingling autotune --target 5", "find the experts/token that hit a speed target on your box",
-             "measured; saved to .aga-tune and auto-applied by chat/serve · --d runs it in the background"),
+             "measured; saved to .ling-tune and auto-applied by chat/serve · --d runs it in the background"),
         ]),
         ("MEASURE & LOOK INSIDE", [
             ("lingling evaluate", "benchmark on your hardware: perplexity + prefill/decode tok/s + latency + expert-I/O",
@@ -196,7 +196,7 @@ def cmd_card(model, port, rec="balanced", have_model="1"):
         ]),
     ]
     footer = ("logs are hidden by default (spinner until first token) — add --verbose to show them.  "
-              "env knobs: AGA_TOPK=3 (fewer experts) · AGA_SPEC=1 (speculative) · AGA_GPU=1 (offload, CUDA build).")
+              "env knobs: LING_TOPK=3 (fewer experts) · LING_SPEC=1 (speculative) · LING_GPU=1 (offload, CUDA build).")
     if _HAVE_RICH:
         console.print()
         console.print(Rule(Text(" lingling is ready ", style="bold green"), style="green", align="left"))
@@ -204,7 +204,7 @@ def cmd_card(model, port, rec="balanced", have_model="1"):
                       f"[bold]balanced[/bold] default · [bold]fullquality[/bold] bf16    "
                       f"[dim]best for your box:[/dim] [bold {GOLD}]{rec}[/bold {GOLD}]")
         if have_model != "1":
-            console.print("  [yellow]![/yellow] no model yet — set [bold]AGA_SRC=/path/to/inkling[/bold], "
+            console.print("  [yellow]![/yellow] no model yet — set [bold]LING_SRC=/path/to/inkling[/bold], "
                           "then `lingling build int4`")
         for title, rows in groups:
             console.print(f"\n  [bold {GOLD}]{title}[/bold {GOLD}]")
@@ -219,7 +219,7 @@ def cmd_card(model, port, rec="balanced", have_model="1"):
         print("\n=== lingling is ready — run any of these ===")
         print(f"profile: fullspeed | balanced | fullquality   (recommended: {rec})")
         if have_model != "1":
-            print("! no model yet — set AGA_SRC=/path/to/inkling, then: lingling build int4")
+            print("! no model yet — set LING_SRC=/path/to/inkling, then: lingling build int4")
         for title, rows in groups:
             print(f"\n{title}")
             for cmd, desc, opts in rows:
@@ -245,9 +245,9 @@ def cmd_done(fast_dir, port, quality_dir=""):
          f"-H 'Content-Type: application/json' "
          f"-d '{{\"model\":\"inkling\",\"messages\":[{{\"role\":\"user\",\"content\":\"Ciao\"}}]}}'"),
         ("run it in the background instead",
-         f"nohup lingling serve balanced --port {port} > aga.log 2>&1 &   # tail -f aga.log"),
+         f"nohup lingling serve balanced --port {port} > ling.log 2>&1 &   # tail -f ling.log"),
         ("one-shot generation from the terminal",
-         f"lingling chat balanced   # then type, or:  ./build/aga-run --model {fast_dir} --prompt '…'"),
+         f"lingling chat balanced   # then type, or:  ./build/ling-run --model {fast_dir} --prompt '…'"),
     ]
     if _HAVE_RICH:
         console.print()

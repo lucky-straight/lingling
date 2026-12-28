@@ -1,4 +1,4 @@
-#include "aga/model.hpp"
+#include "ling/model.hpp"
 #include <functional>
 
 #include <algorithm>
@@ -9,26 +9,26 @@
 #include <stdexcept>
 #include <string>
 
-#include "aga/device.hpp"
-#include "aga/log.hpp"
-#include "aga/ops.hpp"
-#include "aga/resource_plan.hpp"
-#include "aga/threadpool.hpp"
+#include "ling/device.hpp"
+#include "ling/log.hpp"
+#include "ling/ops.hpp"
+#include "ling/resource_plan.hpp"
+#include "ling/threadpool.hpp"
 
-namespace aga {
+namespace ling {
 
 // Debug toggles to bisect the reconstructed Inkling ops on the real model:
-//   AGA_NO_SCONV=1   skip the short convolutions
-//   AGA_NO_QKNORM=1  skip QK-norm
-//   AGA_POS=none|rope|relative|alibi  override the positional scheme
+//   LING_NO_SCONV=1   skip the short convolutions
+//   LING_NO_QKNORM=1  skip QK-norm
+//   LING_POS=none|rope|relative|alibi  override the positional scheme
 // Whichever one, when disabled, makes the output coherent is the wrong reconstruction.
 static bool g_no_sconv = false, g_no_qknorm = false, g_norm_plus1 = false, g_dump = false;
-static bool g_pilot = true;  // cross-layer router-pilot prefetch (AGA_NO_PILOT disables)
+static bool g_pilot = true;  // cross-layer router-pilot prefetch (LING_NO_PILOT disables)
 static std::string g_pos_override;
 // Active-expert reduction: run fewer than the trained top-k routed experts per
 // token, streaming fewer experts from disk (faster, at some quality cost).
-//   AGA_TOPK=N  hard cap (e.g. 3 → ~20B active instead of ~40B)
-//   AGA_TOPP=p  adaptive: keep the smallest set of top experts whose combined
+//   LING_TOPK=N  hard cap (e.g. 3 → ~20B active instead of ~40B)
+//   LING_TOPP=p  adaptive: keep the smallest set of top experts whose combined
 //               gate weight reaches p (e.g. 0.9) — per-token, decode path.
 // The combining softmax renormalizes over whatever is kept, so the gate stays a
 // valid distribution. 0/unset => the trained k (no change). Measure with evaluate.
@@ -36,19 +36,19 @@ static int64_t g_topk = 0;
 static double g_topp = 0.0;
 static bool g_topk_on = false;  // fast path: skip effective_topk entirely when unset
 static void load_debug_flags() {
-  g_no_sconv = std::getenv("AGA_NO_SCONV") != nullptr;
-  g_no_qknorm = std::getenv("AGA_NO_QKNORM") != nullptr;
-  g_norm_plus1 = std::getenv("AGA_NORM_PLUS1") != nullptr;  // RMSNorm as x*(1+w) (Gemma-style)
-  g_dump = std::getenv("AGA_DUMP") != nullptr;              // dump per-layer activations (pos 0)
-  g_pilot = std::getenv("AGA_NO_PILOT") == nullptr;
-  if (const char* p = std::getenv("AGA_POS")) g_pos_override = p;
-  if (const char* k = std::getenv("AGA_TOPK")) { long v = std::atol(k); if (v > 0) g_topk = v; }
-  if (const char* p = std::getenv("AGA_TOPP")) { double v = std::atof(p); if (v > 0 && v < 1) g_topp = v; }
+  g_no_sconv = std::getenv("LING_NO_SCONV") != nullptr;
+  g_no_qknorm = std::getenv("LING_NO_QKNORM") != nullptr;
+  g_norm_plus1 = std::getenv("LING_NORM_PLUS1") != nullptr;  // RMSNorm as x*(1+w) (Gemma-style)
+  g_dump = std::getenv("LING_DUMP") != nullptr;              // dump per-layer activations (pos 0)
+  g_pilot = std::getenv("LING_NO_PILOT") == nullptr;
+  if (const char* p = std::getenv("LING_POS")) g_pos_override = p;
+  if (const char* k = std::getenv("LING_TOPK")) { long v = std::atol(k); if (v > 0) g_topk = v; }
+  if (const char* p = std::getenv("LING_TOPP")) { double v = std::atof(p); if (v > 0 && v < 1) g_topp = v; }
   g_topk_on = (g_topk > 0 || g_topp > 0.0);
 }
 
 // logsigmoid, used both for the combining weights and the adaptive-k cutoff.
-static inline float aga_logsig(float x) {
+static inline float ling_logsig(float x) {
   return x >= 0 ? -std::log1p(std::exp(-x)) : x - std::log1p(std::exp(x));
 }
 // Decide how many of the sorted top-k routed experts (idx, by combining logit)
@@ -58,7 +58,7 @@ static int64_t effective_topk(int64_t k, const std::function<float(int64_t)>& lo
   if (g_topk > 0) return std::max<int64_t>(1, std::min<int64_t>(k, g_topk));
   if (g_topp > 0.0) {
     std::vector<double> w(k); double mx = -1e30;
-    for (int64_t i = 0; i < k; ++i) { w[i] = aga_logsig(logit(i)); if (w[i] > mx) mx = w[i]; }
+    for (int64_t i = 0; i < k; ++i) { w[i] = ling_logsig(logit(i)); if (w[i] > mx) mx = w[i]; }
     double Z = 0.0; for (auto& v : w) { v = std::exp(v - mx); Z += v; }
     double cum = 0.0;
     for (int64_t i = 0; i < k; ++i) { cum += w[i] / Z; if (cum >= g_topp) return i + 1; }
@@ -138,7 +138,7 @@ static void dequant_1d(const WeightRef& w, std::vector<float>& out) {
 }
 
 // Dequantize a norm weight, applying the (1 + w) convention when requested
-// (AGA_NORM_PLUS1) — some architectures store RMSNorm gains centered at 0.
+// (LING_NORM_PLUS1) — some architectures store RMSNorm gains centered at 0.
 static void dequant_norm(const WeightRef& w, std::vector<float>& out) {
   dequant_1d(w, out);
   if (g_norm_plus1) for (float& v : out) v += 1.0f;
@@ -359,13 +359,13 @@ std::unique_ptr<Model> Model::load(const std::string& model_dir) {
   m->dir_ = model_dir;
   load_debug_flags();
   if (g_no_sconv || g_no_qknorm || !g_pos_override.empty())
-    AGA_INFO("debug toggles: no_sconv=%d no_qknorm=%d pos_override='%s'",
+    LING_INFO("debug toggles: no_sconv=%d no_qknorm=%d pos_override='%s'",
              g_no_sconv, g_no_qknorm, g_pos_override.c_str());
   if (!m->st_.open_dir(model_dir)) throw std::runtime_error("safetensors: " + m->st_.error());
   m->cfg_ = ModelConfig::from_hf_config(model_dir);
   const ModelConfig& cfg = m->cfg_;
 
-  AGA_INFO("loading '%s' natively: %lld layers, %lld experts (top-%lld), hidden=%lld, positional=%s",
+  LING_INFO("loading '%s' natively: %lld layers, %lld experts (top-%lld), hidden=%lld, positional=%s",
            cfg.name.c_str(), (long long)cfg.n_layers, (long long)cfg.n_routed_experts,
            (long long)cfg.n_active_experts, (long long)cfg.hidden_size, cfg.positional.c_str());
 
@@ -382,15 +382,15 @@ std::unique_ptr<Model> Model::load(const std::string& model_dir) {
   // FSE experts live in decoded slabs (reused buffers) — pointers aren't stable,
   // so the pointer-keyed GPU MoE cache can't be used. Force the CPU path.
   if (m->st_.experts_fse()) {
-    setenv("AGA_GPU", "0", 1);
-    AGA_INFO("fse: routed experts rANS-compressed; GPU offload disabled (CPU decode path)");
+    setenv("LING_GPU", "0", 1);
+    LING_INFO("fse: routed experts rANS-compressed; GPU offload disabled (CPU decode path)");
   }
 
   // Adapt to the host and tell the user the plan (cache sizing, I/O vs compute,
   // whether int4 would help).
   ResourcePlan plan = plan_resources(cfg, detect_topology(), m->st_.total_bytes(),
                                      m->st_.expert_quant_dtype());
-  for (const std::string& line : plan.report()) AGA_INFO("%s", line.c_str());
+  for (const std::string& line : plan.report()) LING_INFO("%s", line.c_str());
   return m;
 }
 
@@ -568,7 +568,7 @@ void Model::moe_layer(SequenceState& seq, int64_t layer, const float* h_norm, fl
   std::partial_sort(idx.begin(), idx.begin() + k, idx.end(),
                     [&](int64_t a, int64_t b) { return sel[a] > sel[b]; });
   idx.resize(k);
-  // Optionally run fewer experts (AGA_TOPK / AGA_TOPP) — streams fewer per token.
+  // Optionally run fewer experts (LING_TOPK / LING_TOPP) — streams fewer per token.
   if (g_topk_on) idx.resize(effective_topk(k, [&](int64_t i) { return logits[idx[i]]; }));
   const int64_t kr = (int64_t)idx.size();  // routed experts actually run this token
 
@@ -754,7 +754,7 @@ void Model::pilot_prefetch(int64_t layer, const float* hidden) {
   for (int64_t i = 0; i < n_exp; ++i) idx[i] = i;
   std::partial_sort(idx.begin(), idx.begin() + k, idx.end(),
                     [&](int64_t a, int64_t b) { return sel[a] > sel[b]; });
-  // Prefetch only what the router will actually run (respects AGA_TOPK/TOPP).
+  // Prefetch only what the router will actually run (respects LING_TOPK/TOPP).
   const int64_t kr = g_topk_on ? effective_topk(k, [&](int64_t i) { return logits[idx[i]]; }) : k;
   for (int64_t i = 0; i < kr; ++i) experts_->prefetch(layer, idx[i]);
 }
@@ -982,4 +982,4 @@ void Model::forward_batch_impl(SequenceState& seq, const int* tokens, int n,
   }
 }
 
-}  // namespace aga
+}  // namespace ling

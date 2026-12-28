@@ -1,4 +1,4 @@
-// moe_gpu.cu — GPU offload for the MoE expert FFN (built with -DAGA_CUDA=ON).
+// moe_gpu.cu — GPU offload for the MoE expert FFN (built with -DLING_CUDA=ON).
 //
 // Modular & GPU-agnostic: it sizes a VRAM cache of int4 experts from whatever
 // cudaMemGetInfo reports, so a 12 GB card caches a few hundred experts and an
@@ -6,10 +6,10 @@
 // capacity) and dequantized on the fly by a fused gemv. A cache hit skips the
 // PCIe upload, which is what makes bigger GPUs progressively faster; a miss
 // streams the ~28 MB expert from host RAM. Registers itself as the MoE backend;
-// enabled at runtime with AGA_GPU=1. Any CUDA error => returns false => CPU path.
+// enabled at runtime with LING_GPU=1. Any CUDA error => returns false => CPU path.
 //
 // Not compiled/tested on the build host used to write this — validate on the GPU
-// box (AGA_GPU=1 vs the CPU default should agree; see AGA_NO_SIMD for the CPU ref).
+// box (LING_GPU=1 vs the CPU default should agree; see LING_NO_SIMD for the CPU ref).
 #include <cuda_runtime.h>
 
 #include <cstdint>
@@ -18,11 +18,11 @@
 #include <mutex>
 #include <unordered_map>
 
-#include "aga/dtype.hpp"
-#include "aga/log.hpp"
-#include "aga/moe_backend.hpp"
+#include "ling/dtype.hpp"
+#include "ling/log.hpp"
+#include "ling/moe_backend.hpp"
 
-namespace aga {
+namespace ling {
 namespace {
 
 bool cuda_ok(cudaError_t e) { return e == cudaSuccess; }
@@ -108,8 +108,8 @@ class GpuMoe {
 
  private:
   void init() {
-    // Automatic when built with CUDA and a GPU is present; AGA_GPU=0 disables it.
-    if (const char* g = std::getenv("AGA_GPU"))
+    // Automatic when built with CUDA and a GPU is present; LING_GPU=0 disables it.
+    if (const char* g = std::getenv("LING_GPU"))
       if (g[0] == '0' || g[0] == 'n' || g[0] == 'N' || g[0] == 'f' || g[0] == 'F') return;
     int cnt = 0;
     if (!cuda_ok(cudaGetDeviceCount(&cnt)) || cnt == 0) return;
@@ -119,7 +119,7 @@ class GpuMoe {
     vram_budget_ = static_cast<size_t>(freeb * 0.80);  // scales to the actual card
     cudaDeviceProp p{};
     cudaGetDeviceProperties(&p, 0);
-    AGA_INFO("GPU MoE offload enabled: %s, VRAM budget %.1f GB", p.name, vram_budget_ / 1e9);
+    LING_INFO("GPU MoE offload enabled: %s, VRAM budget %.1f GB", p.name, vram_budget_ / 1e9);
     ok_ = true;
   }
 
@@ -244,4 +244,4 @@ struct Register {
 } g_register;
 
 }  // namespace
-}  // namespace aga
+}  // namespace ling

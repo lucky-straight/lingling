@@ -1,4 +1,4 @@
-// aga-serve — OpenAI-compatible HTTP API in front of the lingling runtime.
+// ling-serve — OpenAI-compatible HTTP API in front of the lingling runtime.
 //
 // Endpoints:
 //   GET  /health                (no token required)
@@ -6,7 +6,7 @@
 //   POST /v1/chat/completions   (stream + non-stream)
 //   POST /v1/completions        (legacy text completion)
 //
-// Listens on 127.0.0.1 unless --host says otherwise. Set AGA_API_TOKEN to
+// Listens on 127.0.0.1 unless --host says otherwise. Set LING_API_TOKEN to
 // require "Authorization: Bearer <token>" on every endpoint but /health.
 #include <cstdint>
 #include <atomic>
@@ -19,16 +19,17 @@
 #include <mutex>
 #include <string>
 
-#include "aga/device.hpp"
-#include "aga/distributed.hpp"
-#include "aga/generate.hpp"
-#include "aga/json.hpp"
-#include "aga/log.hpp"
-#include "aga/engine.hpp"
-#include "aga/tokenizer.hpp"
+#include "ling/device.hpp"
+#include "ling/distributed.hpp"
+#include "ling/generate.hpp"
+#include "ling/json.hpp"
+#include "ling/legacy_env.hpp"
+#include "ling/log.hpp"
+#include "ling/engine.hpp"
+#include "ling/tokenizer.hpp"
 #include "http.hpp"
 
-using namespace aga;
+using namespace ling;
 
 namespace {
 
@@ -257,7 +258,7 @@ void handle_completions(Server& s, const HttpRequest& req, ResponseWriter& rw) {
     return;
   }
   // Legacy raw completion: the prompt is used as-is, special tokens included,
-  // since the caller writes the whole template. Protect it with AGA_API_TOKEN.
+  // since the caller writes the whole template. Protect it with LING_API_TOKEN.
   GenerationOptions opts;
   if (!parse_options(s, body, opts, err)) { rw.error(400, err); return; }
   std::vector<int> ids = s.tok->encode(body.get_string("prompt", ""), true);
@@ -297,6 +298,7 @@ void handle_models(Server& s, const HttpRequest&, ResponseWriter& rw) {
 }  // namespace
 
 int main(int argc, char** argv) {
+  if (ling::reject_legacy_env("ling-serve")) return 2;
   std::string model_dir, host = "127.0.0.1", device, profile = "balanced";
   int port = 8080;
   HttpOptions http_opts;
@@ -316,13 +318,13 @@ int main(int argc, char** argv) {
     else if (a == "--cors-origin") http_opts.cors_origin = next();
     else if (a == "-h" || a == "--help") {
       std::fprintf(stderr,
-        "Usage: aga-serve --model DIR [--host H] [--port P] [--device cpu|cuda|auto]\n"
+        "Usage: ling-serve --model DIR [--host H] [--port P] [--device cpu|cuda|auto]\n"
         "                 [--profile fullspeed|balanced|fullquality]\n"
         "                 [--max-tokens N] [--max-context N] [--max-queue N] [--cors-origin ORIGIN]\n\n"
         "Network (secure by default):\n"
         "  --host H         listen address (default 127.0.0.1). Use 0.0.0.0 to expose the\n"
-        "                   server on the network, together with AGA_API_TOKEN.\n"
-        "  AGA_API_TOKEN    env var: require 'Authorization: Bearer <token>' (all but /health)\n"
+        "                   server on the network, together with LING_API_TOKEN.\n"
+        "  LING_API_TOKEN    env var: require 'Authorization: Bearer <token>' (all but /health)\n"
         "  --cors-origin O  allow browser requests from origin O ('*' for any). Default: none\n"
         "  --max-tokens N   cap on completion tokens per request (default 4096)\n"
         "  --max-context N  cap on prompt + completion tokens per request (default 32768)\n"
@@ -342,35 +344,35 @@ int main(int argc, char** argv) {
     std::fprintf(stderr, "error: --max-tokens and --max-context must be positive, --max-queue >= 0\n");
     return 2;
   }
-  if (const char* t = std::getenv("AGA_API_TOKEN")) http_opts.api_token = t;
+  if (const char* t = std::getenv("LING_API_TOKEN")) http_opts.api_token = t;
   if (!HttpServer::is_loopback(host) && http_opts.api_token.empty())
-    AGA_WARN("listening on %s without AGA_API_TOKEN: anyone who can reach this port can use "
-             "the server. Set AGA_API_TOKEN or listen on 127.0.0.1.", host.c_str());
+    LING_WARN("listening on %s without LING_API_TOKEN: anyone who can reach this port can use "
+             "the server. Set LING_API_TOKEN or listen on 127.0.0.1.", host.c_str());
 
   // A profile is a bundle of runtime knobs. Explicit flags/env always win.
   auto setenv_default = [](const char* k, const char* v) {
     if (!std::getenv(k)) setenv(k, v, 1);
   };
   // The full CUDA engine is still a stub; GPU acceleration is the MoE offload
-  // seam (AGA_GPU=1) on top of the CPU engine — so profiles pin the CPU engine
+  // seam (LING_GPU=1) on top of the CPU engine — so profiles pin the CPU engine
   // (an explicit --device cuda still overrides).
   if (device.empty()) device = "cpu";
-  // GPU MoE offload (AGA_GPU) is NOT auto-enabled: the CUDA kernel does not yet
+  // GPU MoE offload (LING_GPU) is NOT auto-enabled: the CUDA kernel does not yet
   // handle interleaved gate/up and is unvalidated (it corrupts output). Enable it
   // explicitly only after the GPU path is validated.
   if (profile == "fullspeed") {
-    setenv_default("AGA_RAM_FRACT", "0.95");
+    setenv_default("LING_RAM_FRACT", "0.95");
   } else if (profile == "fullquality") {
-    setenv_default("AGA_RAM_FRACT", "0.90");
+    setenv_default("LING_RAM_FRACT", "0.90");
   } else {  // balanced (default)
     profile = "balanced";
-    setenv_default("AGA_RAM_FRACT", "0.90");
+    setenv_default("LING_RAM_FRACT", "0.90");
   }
-  AGA_INFO("profile '%s': device=%s RAM_FRACT=%s GPU=%s", profile.c_str(), device.c_str(),
-           std::getenv("AGA_RAM_FRACT"), std::getenv("AGA_GPU") ? std::getenv("AGA_GPU") : "0");
+  LING_INFO("profile '%s': device=%s RAM_FRACT=%s GPU=%s", profile.c_str(), device.c_str(),
+           std::getenv("LING_RAM_FRACT"), std::getenv("LING_GPU") ? std::getenv("LING_GPU") : "0");
 
   DeviceTopology topo = detect_topology();
-  AGA_INFO("hardware: %s", describe(topo).c_str());
+  LING_INFO("hardware: %s", describe(topo).c_str());
 
   Server s;
   try {
@@ -399,7 +401,7 @@ int main(int argc, char** argv) {
   http.post("/v1/completions",
             [&](const HttpRequest& r, ResponseWriter& rw) { handle_completions(s, r, rw); });
 
-  AGA_INFO("lingling serving model '%s'", s.model_id.c_str());
+  LING_INFO("lingling serving model '%s'", s.model_id.c_str());
   if (!http.listen(host, port)) return 1;
   return 0;
 }
