@@ -106,8 +106,8 @@
           <li><strong>Mixed precision by popularity.</strong> <code>lingling build mixed</code> keeps the hot experts at int4 and the cold tail at int2, so quality stays where routing actually goes.</li>
           <li><strong>Lossless FSE compression.</strong> <code>lingling build int4-fse</code> applies an order-0 rANS coder to int4 experts: about 27% fewer bytes read from disk, bit-identical to plain int4.</li>
           <li><strong>Activation-aware fitting.</strong> An optional importance matrix makes the low-bit fit aware of real activations, at quantize time only.</li>
-          <li><strong>Fewer active experts, if you want.</strong> <code>AGA_TOPK</code> and <code>AGA_TOPP</code> run fewer experts per token, and <code>lingling autotune</code> picks the count for a target size or a target speed on your machine.</li>
-          <li><strong>Speculative decoding, opt-in.</strong> <code>AGA_SPEC=1</code> drafts from the context and verifies in one batched pass. It's exact, and off by default because it only pays off on repetitive text with I/O-bound decode.</li>
+          <li><strong>Fewer active experts, if you want.</strong> <code>LING_TOPK</code> and <code>LING_TOPP</code> run fewer experts per token, and <code>lingling autotune</code> picks the count for a target size or a target speed on your machine.</li>
+          <li><strong>Speculative decoding, opt-in.</strong> <code>LING_SPEC=1</code> drafts from the context and verifies in one batched pass. It's exact, and off by default because it only pays off on repetitive text with I/O-bound decode.</li>
         </ul>
       </div>
     </section>
@@ -153,7 +153,7 @@ lingling models               # list checkpoints</code></pre>
         <pre class="code" tabindex="0"><code>cmake -S . -B build -DCMAKE_BUILD_TYPE=Release &amp;&amp; cmake --build build -j
 python3 -m venv .venv &amp;&amp; source .venv/bin/activate &amp;&amp; pip install numpy
 python3 tools/make_tiny_model.py --out models/tiny
-./build/aga-run --model models/tiny --prompt "hello" --max-tokens 32 --stats</code></pre>
+./build/ling-run --model models/tiny --prompt "hello" --max-tokens 32 --stats</code></pre>
       </div>
     </section>
 
