@@ -1,4 +1,4 @@
-"""aga_format.py — writer for the agamemnon on-disk weight container.
+"""aga_format.py — writer for the lingling on-disk weight container.
 
 Mirrors engine/include/aga/weights_format.hpp exactly. A weight file is a flat
 sequence of 128-byte tensor headers, each followed by data [+ scales [+ zeros]].

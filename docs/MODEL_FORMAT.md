@@ -1,6 +1,6 @@
 # Model format — read natively, no conversion
 
-agamemnon does not have its own model format. It reads Inkling's HuggingFace
+lingling does not have its own model format. It reads Inkling's HuggingFace
 checkpoint **as downloaded**:
 
 ```
@@ -70,9 +70,9 @@ automatically:
 RAM (int8 → int4 → int2), so the model stays resident and decode becomes
 compute-bound instead of disk-bound.
 
-### FSE (lossless rANS) — `agamemnon build int4-fse`
+### FSE (lossless rANS) — `lingling build int4-fse`
 
-`agamemnon build int4-fse` (which runs `aga-fse-pack <int4-dir> <out-dir>`, building
+`lingling build int4-fse` (which runs `aga-fse-pack <int4-dir> <out-dir>`, building
 the base int4 checkpoint first if needed) rewrites an int4 checkpoint with the **routed**
 expert weight tensors rANS-compressed: `X.weight` (U8 `[E, ebytes]`) becomes
 `X.weight.fse` (per-expert streams concatenated) + `X.weight.fse_off` (I64
@@ -106,7 +106,7 @@ int4, the cold tail drops to int2. Flow:
    Shared experts (always active) stay int4.
 3. **Serve**: the reader loads `hot_map.json`; `ExpertManager` slices each expert
    from its tier (hot→int4, cold→int2) and the kernels dispatch on the per-expert
-   dtype automatically. `agamemnon chat fullspeed` prefers a mixed checkpoint.
+   dtype automatically. `lingling chat fullspeed` prefers a mixed checkpoint.
 
 Storage is the true sum (no double-storing): `int4·hot + int2·cold`. Raise
 `--hi-frac` for more quality (bigger), lower it to fit tighter RAM.

@@ -14,7 +14,7 @@ cluster. It is being built in milestones so each stage is usable on its own.
 - [x] `ExpertManager`: GPU/RAM/SSD tiering, LRU eviction, pinning, predictive prefetch
 - [x] Byte-level BPE tokenizer (+ byte fallback), sampler (temp/top-k/top-p/repeat)
 - [x] OpenAI-compatible server (`/v1/chat/completions` streaming + non-streaming)
-- [x] `convert_hf.py` (streaming safetensors → agamemnon), `setup.sh` wizard
+- [x] `convert_hf.py` (streaming safetensors → lingling), `setup.sh` wizard
 
 ## Native architecture (done) & Inkling reconstruction (in progress)
 
@@ -77,8 +77,8 @@ from the config + tensor names (see [INKLING.md](INKLING.md)):
 - [x] **Mixed precision by expert popularity** (`--mixed`): calibrate usage
       (`aga-run --freq-out`), keep hot experts int4 + cold tail int2 (`hot_map.json`),
       slice per-tier at runtime. ~int4 quality at ~int2 size — beats the RAM wall.
-- [x] **Interactive chat REPL** + native `agamemnon chat|serve|setup|install`
-      launcher with positional profiles (`agamemnon chat fullspeed`).
+- [x] **Interactive chat REPL** + native `lingling chat|serve|setup|install`
+      launcher with positional profiles (`lingling chat fullspeed`).
 - [x] **Background pread prefetcher** : a thread pool pread-warms the
       predicted experts into the page cache so their I/O overlaps compute instead
       of stalling the workers on synchronous mmap faults (gives the disk queue depth).
@@ -119,10 +119,10 @@ from the config + tensor names (see [INKLING.md](INKLING.md)):
       over PCIe. Helps int4 (int2/vq2 fall back to CPU); on a small-VRAM card the
       resident set is the limit — it accelerates the hot experts, not a working set
       that won't fit.
-- [x] **Interactive chat REPL** (`agamemnon chat` / `aga-run --chat`): keeps the
+- [x] **Interactive chat REPL** (`lingling chat` / `aga-run --chat`): keeps the
       KV cache across turns, streams the reply, prints per-turn timing/throughput.
 - [x] **Serving profiles** (`--profile fullspeed|balanced|fullquality`) tuning the
-      RAM cache / prefetch; the `agamemnon` launcher resolves the checkpoint.
+      RAM cache / prefetch; the `lingling` launcher resolves the checkpoint.
 - [x] Skip the lm_head projection during prefill; per-token progress logging.
 - [x] Batched-expert MoE (all active experts in 2 parallel regions/layer) + apply
       `-march=native` to CPU kernels even in CUDA builds (restored AVX vectorization).
@@ -173,7 +173,7 @@ whole bank, so you want as many resident as fit + fast streaming for the rest.)
       under forced eviction + 12 prefetch threads). Shared experts + scales stay
       raw. Verified **bit-identical** to plain int4;
       GPU offload auto-disabled under FSE (slab pointers aren't stable).
-      `agamemnon chat balanced` prefers an `inkling-int4-fse` checkpoint if present.
+      `lingling chat balanced` prefers an `inkling-int4-fse` checkpoint if present.
       The compressed reads ride the same io_uring warm path as plain int4.
 - [ ] **O_DIRECT + coalesced reads + multi-drive split/mirror**; **o200k
       backtracking pretokenizer** (byte-exact tiktoken, no regex engine).

@@ -1,4 +1,4 @@
-// dtype.hpp — data types supported by the agamemnon runtime and their metadata.
+// dtype.hpp — data types supported by the lingling runtime and their metadata.
 #pragma once
 #include <cstdint>
 #include <cstddef>

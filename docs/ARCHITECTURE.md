@@ -1,6 +1,6 @@
 # Architecture
 
-agamemnon is built around one observation: a giant MoE model is *mostly cold*.
+lingling is built around one observation: a giant MoE model is *mostly cold*.
 An Inkling-952B forward pass touches ~40B of 952B parameters per token. The
 other ~96% of the weights — the unused experts — do not need to be in fast
 memory at that instant. So the engine is organized as a **runtime for a sparse
@@ -48,7 +48,7 @@ enum class Location { SSD, RAM, GPU };
 **Why mmap is the whole trick.** When you `mmap` a weight file, reads fault pages
 in on demand and the kernel page cache keeps the hot ones resident, evicting cold
 ones under pressure — automatically. That *is* a working RAM↔SSD tier with zero
-bookkeeping. agamemnon layers an explicit LRU + pinning + prefetch on top so it
+bookkeeping. lingling layers an explicit LRU + pinning + prefetch on top so it
 can be deliberate about *which* experts stay hot, rather than leaving it purely
 to the kernel.
 

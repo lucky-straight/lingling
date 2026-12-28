@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 #
-# agamemnon setup — from a fresh clone to a ready CLI, in one command.
+# lingling setup — from a fresh clone to a ready CLI, in one command.
 #
 #   ./setup.sh              bootstrap, then print the command cheat-sheet
 #   ./setup.sh --yes        same, fully non-interactive (accept defaults)
 #   ./setup.sh --help       options
 #
 # Run it after every `git clone` or `git pull`. It (re)builds the engine, detects
-# your hardware, puts `agamemnon` on your PATH, then prints every `agamemnon`
+# your hardware, puts `lingling` on your PATH, then prints every `lingling`
 # command with a one-line description so YOU drive it from there — no menus, no
 # step-chain. Each command is self-contained (chat, serve, evaluate, build, ...).
 #
@@ -26,7 +26,7 @@ for arg in "$@"; do
   case "$arg" in
     --help|-h)
       cat <<EOF
-agamemnon setup — bootstrap + command cheat-sheet
+lingling setup — bootstrap + command cheat-sheet
 
 Usage:
   ./setup.sh              bootstrap (build, detect HW, PATH), then print commands
@@ -68,7 +68,7 @@ ask() { # ask "prompt" "default"
   read -r -p "  $p${d:+ [$d]}: " a </dev/tty || true
   echo "${a:-$d}"
 }
-AGA="$ROOT/agamemnon"
+AGA="$ROOT/lingling"
 
 # ==========================================================================
 #  Bootstrap
@@ -158,15 +158,15 @@ if ls -d "$ROOT"/models/inkling*/config.json >/dev/null 2>&1; then HAVE_MODEL=1;
 
 # NOTE: autotune is NOT run here — the measured sweep can take minutes on large
 # models and would block the terminal. It's a command you run when you want it:
-#   agamemnon autotune --target 5     (measure; --d to background it)
-#   agamemnon autotune --size 10      (instant: ~10B active, no measurement)
-#   agamemnon chat autotune           (size, then chat — "Inkling ~XXB")
+#   lingling autotune --target 5     (measure; --d to background it)
+#   lingling autotune --size 10      (instant: ~10B active, no measurement)
+#   lingling chat autotune           (size, then chat — "Inkling ~XXB")
 # `--tune` on setup opts into running it now; otherwise it's just surfaced below.
 if [ "$HAVE_MODEL" = 1 ] && [ "$FORCE_TUNE" = 1 ] && [ "$NO_TUNE" != 1 ]; then
   ui step "tune" "Sizing active experts for ${TARGET_TOKS} tok/s (you asked with --tune)"
   "$AGA" autotune --target "$TARGET_TOKS" 2>&1 | while read -r l; do ui note "$l"; done || true
 elif [ -f "$ROOT/.aga-tune" ]; then
-  ui ok "active-expert sizing present (.aga-tune) — chat/serve apply it; re-run: agamemnon autotune"
+  ui ok "active-expert sizing present (.aga-tune) — chat/serve apply it; re-run: lingling autotune"
 fi
 
 # ==========================================================================
@@ -178,6 +178,6 @@ for m in "$ROOT/models/inkling-int4-fse" "$ROOT/models/inkling-int4" \
          "$ROOT/models/inkling-int2" "$ROOT/models/inkling-int8" "$SRC"; do
   [ -n "$m" ] && [ -f "$m/config.json" ] && { CARD_MODEL="$m"; break; }
 done
-[ -n "$CARD_MODEL" ] || CARD_MODEL="(build one with: agamemnon build int4)"
+[ -n "$CARD_MODEL" ] || CARD_MODEL="(build one with: lingling build int4)"
 
 ui card "$CARD_MODEL" "$PORT" "$REC" "$HAVE_MODEL"

@@ -6,7 +6,7 @@
 // tensor) is sliced by offset — we point a WeightRef at expert e's sub-range and
 // never copy or split the model into per-expert files.
 //
-// This is what lets agamemnon run Inkling straight from the HuggingFace download:
+// This is what lets lingling run Inkling straight from the HuggingFace download:
 // read config.json + the safetensors shards as they are, stream experts on demand.
 #pragma once
 #include <cstdint>

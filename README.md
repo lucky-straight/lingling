@@ -1,14 +1,14 @@
-<p align="center"><img src="assets/agamemnon.png" alt="agamemnon logo" width="180"></p>
+<p align="center"><img src="assets/lingling.svg" alt="lingling logo: a vermilion seal with an ensō brush ring around one centre circle and eight smaller ones, two of them lit" width="180"></p>
 
-# agamemnon
+# lingling
 
-Website: **[tictacguy.github.io/Agamemnon](https://tictacguy.github.io/Agamemnon/)**
+Website: **[lucky-straight.github.io/lingling](https://lucky-straight.github.io/lingling/)**
 
 **Run Inkling (~975B parameters, ~41B active) on a server you can actually afford.**
 
 ---
 
-agamemnon is a purpose-built inference engine for **one** model:
+lingling is a purpose-built inference engine for **one** model:
 [**Inkling**](https://huggingface.co/thinkingmachines/Inkling). It does a single
 thing, and does it as well as it can: take a mixture-of-experts model far too
 large to fit in GPU memory and serve it, with an OpenAI-compatible API, on a
@@ -27,10 +27,10 @@ A real chat session with Inkling on a CPU-only server (no GPU), using the mixed
 int4/int2 checkpoint. The experts stream from disk, which is why decode runs at
 about half a token per second on this machine:
 
-<p align="center"><img src="docs/images/chat-session.png" alt="agamemnon chat session: a question, Inkling's answer and the per-turn prefill, decode and expert I/O figures" width="860"></p>
+<p align="center"><img src="docs/images/chat-session.png" alt="lingling chat session: a question, Inkling's answer and the per-turn prefill, decode and expert I/O figures" width="860"></p>
 
 The map of the model and the live routing heatmap from the same server are in
-[See inside the model](#see-inside-the-model-agamemnon-inspect).
+[See inside the model](#see-inside-the-model-lingling-inspect).
 
 ## What Inkling actually is
 
@@ -46,7 +46,7 @@ The numbers the engine is built to serve (from the model's `config.json`):
   width 3072 (dense layers 24576).
 - **Vocabulary ~201k**, weights **BF16** (a few FP32 tensors), ~2 TB on disk.
 - Inkling is also **multimodal** (vision + audio towers) and ships an MTP head;
-  agamemnon serves the **text** language model first and skips the rest (the
+  lingling serves the **text** language model first and skips the rest (the
   quantizer simply drops those tensors; nothing else is converted).
 
 ## How it holds a ~2 TB model on a small box
@@ -54,7 +54,7 @@ The numbers the engine is built to serve (from the model's `config.json`):
 The experts are memory-mapped, never loaded up front. That single decision hands
 you a working memory hierarchy for free: the operating system's page cache keeps
 recently-used experts resident in RAM and lets the cold ones fall back to disk,
-faulting them in only when the router asks for them. On top of that, agamemnon:
+faulting them in only when the router asks for them. On top of that, lingling:
 
 - keeps an explicit LFRU (frequency + recency) working set sized to a
   configurable fraction of your RAM (`AGA_RAM_FRACT`, ~85–95% on a dedicated box);
@@ -92,14 +92,14 @@ fit activation-aware (quantize-time only, no runtime cost).
 **Mixed precision by popularity.** Because routing is skewed, `--mixed` keeps the
 *hot* experts (by measured usage) at int4 and the *cold* tail at int2: ~int4
 quality at ~int2 average size, so a model that only fits at int2 keeps int4
-quality where it matters. `agamemnon build mixed` calibrates usage + activation
-importance and writes the hot/cold checkpoint in one step, and `agamemnon chat
+quality where it matters. `lingling build mixed` calibrates usage + activation
+importance and writes the hot/cold checkpoint in one step, and `lingling chat
 fullspeed` then uses it automatically. This is the lever that best beats the RAM wall.
 
 **Lossless FSE compression.** int4 nibbles are near-white, so an order-0 rANS
-coder (`agamemnon build int4-fse`) shrinks the routed-expert bytes ~1.37×,
+coder (`lingling build int4-fse`) shrinks the routed-expert bytes ~1.37×,
 **~27% fewer bytes streamed off disk, bit-identical to plain int4** (verified).
-Experts decode into a bounded LRU slab on acquire; `agamemnon chat balanced` uses
+Experts decode into a bounded LRU slab on acquire; `lingling chat balanced` uses
 the `inkling-int4-fse` checkpoint automatically when present. Since the disk I/O
 is the decode bottleneck when the expert set spills RAM, this directly buys speed
 at zero quality cost.
@@ -117,7 +117,7 @@ runs a K+1-token forward with a per-position `lm_head`, and rejected drafts stre
 extra experts, so it only pays off when acceptance is high (repetitive/structured
 text) **and** decode is I/O-bound. On free-form prose or compute-bound decode
 it's a net slowdown. Hence it's **off by default**; turn it on with `AGA_SPEC=1`
-(`AGA_SPEC_K` sets the draft length) and compare with `agamemnon evaluate`. An
+(`AGA_SPEC_K` sets the draft length) and compare with `lingling evaluate`. An
 adaptive throttle still pauses drafting when acceptance drops.
 
 **Fewer active experts (`AGA_TOPK` / `AGA_TOPP`).** Inkling is trained top-6
@@ -129,17 +129,17 @@ renormalizes over whatever is kept, so the gate stays valid. Notably, `int4` at
 top-3 streams the *same bytes/token* as `int2` at top-6 (full-precision weights
 on the experts that matter vs degraded weights on all of them), so it's a real
 alternative to aggressive quantization. Which wins is workload-dependent:
-**measure both with `agamemnon evaluate`** (it reports perplexity and tok/s). Set
+**measure both with `lingling evaluate`** (it reports perplexity and tok/s). Set
 to the trained value or unset for no change.
 
-**Dynamic active-expert sizing (`agamemnon autotune`).** You don't have to guess
+**Dynamic active-expert sizing (`lingling autotune`).** You don't have to guess
 the knob. Two ways to size the active parameters:
 
-- **By size (instant):** `agamemnon autotune --size 10` picks the experts/token
+- **By size (instant):** `lingling autotune --size 10` picks the experts/token
   that give **~10B active params**, by pure arithmetic from the architecture, no
-  measurement. `agamemnon chat autotune --size 10` sizes then drops you into a
+  measurement. `lingling chat autotune --size 10` sizes then drops you into a
   chat with, effectively, an **Inkling ~10B** (add `--watch` to watch its brain).
-- **By throughput (measured):** `agamemnon autotune --target 5` measures decode on
+- **By throughput (measured):** `lingling autotune --target 5` measures decode on
   *your* box at full and half experts, fits the (I/O-bound) time ≈ a + b·(experts/token)
   line, and keeps the **largest** expert count that still hits your target tok/s,
   losing the least precision (it drops only the lowest-gate-weight experts).
@@ -165,13 +165,13 @@ streaming over several tokens.
 
 **One command does everything.** Run `./setup.sh` after every clone or pull. It
 bootstraps (checks the toolchain, builds the engine, detects your hardware and
-recommends a profile, puts `agamemnon` on your PATH), then drops you into an
+recommends a profile, puts `lingling` on your PATH), then drops you into an
 **interactive menu**: chat, serve, build a checkpoint, add FSE, list what you
-have. Every menu action is a plain `agamemnon …` command, and the wizard prints
+have. Every menu action is a plain `lingling …` command, and the wizard prints
 each one as it runs it, so you learn the CLI by using it.
 
 ```bash
-git clone https://github.com/tictacguy/Agamemnon.git && cd Agamemnon
+git clone https://github.com/lucky-straight/lingling.git && cd lingling
 ./setup.sh            # bootstrap, then the interactive menu (0 → 100)
 ./setup.sh --yes      # non-interactive: bootstrap, auto-quantize, print how-to-run
 ```
@@ -181,19 +181,19 @@ cheat-sheet (every command + a one-line description) and gets out of your way;
 you drive it from the CLI:
 
 ```bash
-agamemnon chat balanced        # talk to it (fullspeed | fullquality)
-agamemnon serve balanced --port 31020
-agamemnon evaluate balanced    # benchmark on YOUR hardware (see below)
-agamemnon inspect balanced     # visualize MoE routing (heatmap + graph, see below)
-agamemnon build int4           # int8 | int2 | vq2 | auto
-agamemnon build int4-fse       # + lossless rANS, ~27% less disk I/O
-agamemnon build mixed          # hot int4 / cold int2, activation-aware
-agamemnon models               # list checkpoints (size + kind)
+lingling chat balanced        # talk to it (fullspeed | fullquality)
+lingling serve balanced --port 31020
+lingling evaluate balanced    # benchmark on YOUR hardware (see below)
+lingling inspect balanced     # visualize MoE routing (heatmap + graph, see below)
+lingling build int4           # int8 | int2 | vq2 | auto
+lingling build int4-fse       # + lossless rANS, ~27% less disk I/O
+lingling build mixed          # hot int4 / cold int2, activation-aware
+lingling models               # list checkpoints (size + kind)
 ```
 
-### Benchmark it on your hardware: `agamemnon evaluate`
+### Benchmark it on your hardware: `lingling evaluate`
 
-`agamemnon evaluate [profile]` runs a self-contained suite and prints a scorecard,
+`lingling evaluate [profile]` runs a self-contained suite and prints a scorecard,
 so you can see how Inkling performs on *your* box (and compare quantization
 levels):
 
@@ -206,7 +206,7 @@ levels):
   expert set is resident (i.e. whether you're compute- or I/O-bound).
 
 ```
-┌─ agamemnon evaluate ────────────────────────────────────────
+┌─ lingling evaluate ─────────────────────────────────────────
 │ model      models/inkling-int4-fse
 │ resident   142 / 15360 experts cached (1%)  — streams the rest (I/O-bound)
 ├─ quality ───────────────────────────────────────────────────
@@ -219,9 +219,9 @@ levels):
 ```
 (numbers illustrative). Lower `--max-tokens` on slow/I/O-bound hardware.
 
-### See inside the model: `agamemnon inspect`
+### See inside the model: `lingling inspect`
 
-`agamemnon inspect [profile]` routes a prompt through the model, records
+`lingling inspect [profile]` routes a prompt through the model, records
 per-expert usage, and draws it in the terminal. By default it's **compact** (~30
 lines even for the full 66-layer model):
 
@@ -241,9 +241,9 @@ Flags: `--heatmap` adds the full GitHub-style layers×experts grid (the big one)
 `--net` shows only the network map, `--layer L` zooms one layer as a bar chart,
 `--prompt TEXT` / `--max-tokens N` control the routing sample, `--freq FILE`
 re-renders a saved `--freq-out` dump without re-running. A high hot-tail share is
-the signal that `agamemnon build mixed` will pay off.
+the signal that `lingling build mixed` will pay off.
 
-**Live during chat:** `agamemnon chat --watch` redraws the full layers×experts
+**Live during chat:** `lingling chat --watch` redraws the full layers×experts
 routing heatmap after every turn (or type `/map` any time), coloured by **depth
 region** (early = teal, middle = blue `#009fe3`, late = violet), so you watch the
 schema *evolve* as the conversation grows.
@@ -271,11 +271,11 @@ each on its own port so you can run them side by side):
 
 ```bash
 # balanced (default): int4 checkpoint (GPU-offloaded automatically on a CUDA build)
-agamemnon serve balanced   --port 8080
+lingling serve balanced   --port 8080
 # fullspeed: int2 (built on demand); fits RAM, so it's resident and compute-bound
-agamemnon serve fullspeed  --port 8081
+lingling serve fullspeed  --port 8081
 # fullquality: the original bf16 checkpoint
-agamemnon serve fullquality --port 8082
+lingling serve fullquality --port 8082
 ```
 
 The launcher resolves the checkpoint from the profile (`fullspeed`→int2, else
@@ -286,18 +286,18 @@ quality but streams the overflow from disk.
 
 ### Interactive chat in the terminal
 
-For a quick REPL without an HTTP client, `agamemnon chat` loads the model once
+For a quick REPL without an HTTP client, `lingling chat` loads the model once
 and keeps the conversation's KV cache across turns (only the new turn is
 prefilled). It streams the reply live and prints prefill/decode timing and
 tokens/sec after every answer:
 
 ```bash
-agamemnon chat balanced                    # positional profile; checkpoint auto-resolved
+lingling chat balanced                    # positional profile; checkpoint auto-resolved
 ```
 
 A real session is shown in [See it running](#see-it-running).
 
-`/reset` clears the context, `/exit` quits. `agamemnon serve` / `agamemnon setup`
+`/reset` clears the context, `/exit` quits. `lingling serve` / `lingling setup`
 are the other subcommands.
 
 Any OpenAI client works unchanged against any of them:
@@ -319,7 +319,7 @@ reach it. To serve other machines, choose the address and set a token:
 
 ```bash
 export AGA_API_TOKEN=$(openssl rand -hex 32)   # clients send: Authorization: Bearer <token>
-agamemnon serve balanced --host 0.0.0.0 --port 8080
+lingling serve balanced --host 0.0.0.0 --port 8080
 ```
 
 Without `AGA_API_TOKEN` on a non-local address the server prints a warning:

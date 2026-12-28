@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Ground-truth per-layer dump from the REAL transformers Inkling model.
 
-Feeds a single token (same id agamemnon dumped) so the comparison is 1:1 at
+Feeds a single token (same id lingling dumped) so the comparison is 1:1 at
 position 0 — no tokenization ambiguity. Hooks the decoder layers and prints
-mean/std/v[0..4] for the SAME tags agamemnon's AGA_DUMP prints, plus the final
-logits (top token + argmax) so we can localise where agamemnon diverges.
+mean/std/v[0..4] for the SAME tags lingling's AGA_DUMP prints, plus the final
+logits (top token + argmax) so we can localise where lingling diverges.
 
 Usage:
     python3 tools/ref_transformers.py --model <hf_snapshot_dir> --token 34 \

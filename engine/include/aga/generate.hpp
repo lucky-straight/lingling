@@ -23,7 +23,7 @@ struct GenerationResult {
   std::string text;
   std::string finish_reason = "stop";  // "stop" | "length"
 
-  // Benchmark telemetry (populated by generate(); used by `agamemnon evaluate`).
+  // Benchmark telemetry (populated by generate(); used by `lingling evaluate`).
   double prefill_s = 0.0;              // wall time to prefill the prompt
   double decode_s = 0.0;              // wall time to generate the completion
   double decode_p50_ms = 0.0, decode_p90_ms = 0.0, decode_p99_ms = 0.0;  // per-forward latency

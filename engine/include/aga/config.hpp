@@ -104,7 +104,7 @@ struct ModelConfig {
   }
 
   // Load / validate.
-  static ModelConfig from_json_file(const std::string& path);      // agamemnon model.json
+  static ModelConfig from_json_file(const std::string& path);      // lingling model.json
   static ModelConfig from_hf_config(const std::string& model_dir);  // native HF config.json
   std::string to_json() const;
   void validate() const;  // throws std::runtime_error on inconsistency

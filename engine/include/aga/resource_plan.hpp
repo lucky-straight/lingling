@@ -1,6 +1,6 @@
 // resource_plan.hpp — measure the host and derive a runtime plan for the model.
 //
-// agamemnon adapts to the machine instead of assuming one: from RAM / cores /
+// lingling adapts to the machine instead of assuming one: from RAM / cores /
 // VRAM / model size it works out how much of the expert set fits in the page
 // cache, whether decoding will be I/O- or compute-bound, and whether quantizing
 // to int4 would help — then reports the plan so the choice is explicit.

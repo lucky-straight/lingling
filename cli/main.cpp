@@ -178,7 +178,7 @@ static int chat_repl(InferenceEngine& engine, const Tokenizer& tok,
   };
 
   std::fprintf(stderr,
-      "\nagamemnon chat  [profile: %s | backend: %s]\n"
+      "\nlingling chat  [profile: %s | backend: %s]\n"
       "  type your message and press enter; '/reset' clears context, '/map' shows the\n"
       "  live expert routing heatmap%s, '/exit' quits.\n\n",
       profile.c_str(), engine.device(), watch ? " (auto after each turn)" : "");
@@ -290,7 +290,7 @@ static int evaluate(InferenceEngine& engine, const Tokenizer& tok,
   // streams to stderr while the slow phases run — so on an I/O-bound box the user
   // sees continuous progress instead of a multi-minute silent hang.
   const bool tty = isatty(fileno(stderr));
-  std::printf("\n┌─ agamemnon evaluate ────────────────────────────────────────\n");
+  std::printf("\n┌─ lingling evaluate ─────────────────────────────────────────\n");
   std::printf("│ model      %s\n", model_dir.c_str());
   std::printf("│ backend    %s\n", engine.device());
   std::printf("│ arch       %lld layers · hidden %lld · %lld routed experts (top-%lld) + %lld shared\n",
@@ -367,7 +367,7 @@ static int evaluate(InferenceEngine& engine, const Tokenizer& tok,
 // time/token ≈ a + b·(experts/token): measure at full-k and half-k, fit the
 // line, solve for the target, and keep the LARGEST expert count that reaches it
 // (dropping only the lowest-gate-weight experts). Writes AGA_TOPK to `tune_out`
-// so `agamemnon chat/serve` apply it automatically.
+// so `lingling chat/serve` apply it automatically.
 // ---------------------------------------------------------------------------
 // Write the tune result (or a full-precision marker) that chat/serve source.
 static void write_tune(const std::string& path, int64_t rec, int64_t k) {
@@ -402,7 +402,7 @@ static int autotune(InferenceEngine& engine, const Tokenizer& tok,
   // QUALITY FLOOR: the model was trained top-k; dropping to 1-2 experts produces
   // word-salad (only the highest-gate experts carry coherent signal). Never auto-
   // recommend below ~half of k — that keeps most of the gate mass. This is a
-  // heuristic; verify quality with `agamemnon evaluate` (perplexity).
+  // heuristic; verify quality with `lingling evaluate` (perplexity).
   const int64_t keff_floor = std::max<int64_t>(2, (k + 1) / 2);
   const double qminB = activeB(keff_floor);
 
@@ -412,7 +412,7 @@ static int autotune(InferenceEngine& engine, const Tokenizer& tok,
     int64_t want = (size_gb >= fullB) ? k
                  : (int64_t)std::llround((size_gb * 1e9 - fixed) / (per_expert * nmoe)) - cfg.n_shared_experts;
     int64_t rec = std::max<int64_t>(keff_floor, std::min<int64_t>(k, want));
-    std::printf("\n┌─ agamemnon autotune (size) ─────────────────────────────────\n");
+    std::printf("\n┌─ lingling autotune (size) ──────────────────────────────────\n");
     std::printf("│ requested   ~%.0fB active\n", size_gb);
     std::printf("│ full model  %lld experts/token (~%.0fB active)\n", (long long)k, fullB);
     std::printf("│ quality min %lld experts/token (~%.0fB active — below this it degrades badly)\n",
@@ -500,7 +500,7 @@ static int autotune(InferenceEngine& engine, const Tokenizer& tok,
   const double proj_toks = proj_ms > 0 ? 1000.0 / proj_ms : 0.0;
   if (rec < k && !quality_capped && proj_toks < target * 0.9) reachable = false;
 
-  std::printf("\n┌─ agamemnon autotune ────────────────────────────────────────\n");
+  std::printf("\n┌─ lingling autotune ─────────────────────────────────────────\n");
   std::printf("│ target      %.1f tok/s\n", target);
   std::printf("│ measured    %lld experts/tok → %.2f tok/s   ·   %lld → %.2f tok/s\n",
               (long long)k, tA > 0 ? 1000.0 / tA : 0.0, (long long)kB, tB > 0 ? 1000.0 / tB : 0.0);
@@ -543,7 +543,7 @@ static int doctor(InferenceEngine& engine, const Tokenizer& tok, const std::stri
   auto dur = [](clock::time_point t) { return std::chrono::duration<double>(clock::now() - t).count(); };
   const ModelConfig& cfg = engine.config();
 
-  std::printf("\n┌─ agamemnon doctor ──────────────────────────────────────────\n");
+  std::printf("\n┌─ lingling doctor ───────────────────────────────────────────\n");
   std::printf("│ model    %s\n", model_dir.c_str());
   auto st0 = engine.expert_stats();
   std::printf("│ experts  %zu resident / %zu cache capacity  (%.0f%%)\n",

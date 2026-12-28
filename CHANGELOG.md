@@ -1,17 +1,23 @@
 # Changelog
 
-Notable changes to Agamemnon. Newest first.
+Notable changes to lingling. Newest first.
 
 ## Unreleased
 
 ### Breaking changes
 
+- **The project is now called lingling** (it was agamemnon). The repository
+  moved to `lucky-straight/lingling` and the launcher script is now `./lingling`.
+  If you ran `agamemnon install`, run `./lingling install` again and remove
+  the old `agamemnon` symlink from your PATH. The binaries (`aga-run`,
+  `aga-serve`, `aga-fse-pack`) and the `AGA_*` environment variables keep
+  their names. `GET /v1/models` now reports `owned_by: "lingling"`.
 - **The HTTP server listens on `127.0.0.1` by default** (it used to listen on
   `0.0.0.0`). To serve other machines, pass `--host 0.0.0.0` and set
   `AGA_API_TOKEN`:
 
   ```bash
-  AGA_API_TOKEN=<token> agamemnon serve balanced --host 0.0.0.0 --port 8080
+  AGA_API_TOKEN=<token> lingling serve balanced --host 0.0.0.0 --port 8080
   ```
 
 - CORS is off by default. Pass `--cors-origin <origin>` to allow browser pages

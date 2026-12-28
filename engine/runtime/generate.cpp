@@ -86,7 +86,7 @@ GenerationResult generate(InferenceEngine& engine, const Tokenizer& tok,
   // per-position lm_head, and rejected drafts stream extra experts — so it only
   // pays off when acceptance is high (repetitive/structured text) AND decode is
   // I/O-bound. On free-form prose or compute-bound decode it is a net slowdown,
-  // so it is OFF by default; enable it and measure with `agamemnon evaluate`.
+  // so it is OFF by default; enable it and measure with `lingling evaluate`.
   const bool spec = engine.spec_capable() && std::getenv("AGA_SPEC");
   int spec_k = 4;  // drafted tokens per round
   if (const char* c = std::getenv("AGA_SPEC_K")) { int v = std::atoi(c); if (v >= 0) spec_k = v; }

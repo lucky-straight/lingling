@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.18)
-project(agamemnon LANGUAGES CXX)
+project(lingling LANGUAGES CXX)
 
 # ----------------------------------------------------------------------------
 # Options
@@ -65,7 +65,7 @@ if(AGA_ASAN)
 endif()
 if(AGA_UBSAN)
   # -fno-sanitize=alignment: tensor data in our safetensors files is not aligned
-  # yet (tictacguy/Agamemnon#20); every other UB check aborts the run.
+  # yet (lucky-straight/lingling#20); every other UB check aborts the run.
   target_compile_options(aga PUBLIC -fsanitize=undefined -fno-sanitize=alignment
                          -fno-sanitize-recover=undefined -fno-omit-frame-pointer)
   target_link_options(aga PUBLIC -fsanitize=undefined)
@@ -84,12 +84,12 @@ if(AGA_URING AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
     target_include_directories(aga PRIVATE ${URING_INCLUDE_DIR})
     target_link_libraries(aga PUBLIC ${URING_LIBRARY})
     target_compile_definitions(aga PRIVATE AGA_HAVE_URING=1)
-    message(STATUS "agamemnon: io_uring ENABLED (${URING_LIBRARY})")
+    message(STATUS "lingling: io_uring ENABLED (${URING_LIBRARY})")
   else()
-    message(STATUS "agamemnon: liburing not found — expert prefetch uses pread")
+    message(STATUS "lingling: liburing not found — expert prefetch uses pread")
   endif()
 else()
-  message(STATUS "agamemnon: io_uring disabled (not Linux or -DAGA_URING=OFF)")
+  message(STATUS "lingling: io_uring disabled (not Linux or -DAGA_URING=OFF)")
 endif()
 
 # ----------------------------------------------------------------------------
@@ -111,9 +111,9 @@ if(AGA_CUDA)
   #   "nvlink warning : Skipping incompatible '.../librt.a' ... for -lrt"
   # It is skipping host-only static archives it doesn't need for the device link;
   # the build is unaffected. setup.sh filters these from its output.
-  message(STATUS "agamemnon: CUDA backend ENABLED (arch: ${CMAKE_CUDA_ARCHITECTURES})")
+  message(STATUS "lingling: CUDA backend ENABLED (arch: ${CMAKE_CUDA_ARCHITECTURES})")
 else()
-  message(STATUS "agamemnon: CUDA backend disabled (CPU-only build)")
+  message(STATUS "lingling: CUDA backend disabled (CPU-only build)")
 endif()
 
 # ----------------------------------------------------------------------------

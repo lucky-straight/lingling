@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""ui.py — terminal UI for the agamemnon setup wizard (rich + rich-pixels).
+"""ui.py — terminal UI for the lingling setup wizard (rich + rich-pixels).
 
-Renders assets/agamemnon.png as Unicode half-block "pixels" (▀/▄ + ANSI color)
-plus styled banners, step headers and status lines. setup.sh shells out to the
-subcommands here; if rich / rich-pixels / Pillow are missing it degrades to plain
-text so the wizard still runs.
+Renders assets/lingling.png (a raster of the assets/lingling.svg logo) as
+Unicode half-block "pixels" (▀/▄ + ANSI color) plus styled banners, step
+headers and status lines. setup.sh shells out to the subcommands here; if
+rich / rich-pixels / Pillow are missing it degrades to plain text so the
+wizard still runs.
 
 Subcommands:
     splash                      hero image + title card
@@ -22,7 +23,7 @@ import os
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-IMAGE = os.path.join(ROOT, "assets", "aga-2.png")
+IMAGE = os.path.join(ROOT, "assets", "lingling.png")
 
 try:
     from rich.console import Console
@@ -62,7 +63,7 @@ def _render_image(width=64):
 
 def cmd_splash():
     if not _HAVE_RICH:
-        print("\n  A G A M E M N O N\n  a runtime for enormous sparse (MoE) models — built for Inkling\n")
+        print("\n  L I N G L I N G\n  a runtime for enormous sparse (MoE) models — built for Inkling\n")
         return
     cols = console.size.width
     art = _render_image(width=min(40, max(24, cols - 4)))
@@ -70,7 +71,7 @@ def cmd_splash():
     if art is not None:
         console.print(art)  # left-aligned
     title = Text()
-    title.append("A G A M E M N O N\n", style=f"bold {GOLD}")
+    title.append("L I N G L I N G\n", style=f"bold {GOLD}")
     title.append("run Inkling — 975B params — on a server you can afford",
                  style=f"italic {STEEL}")
     console.print(title)  # left-aligned, under the image
@@ -157,54 +158,54 @@ def cmd_kv(label, value, hint=""):
 
 
 def cmd_card(model, port, rec="balanced", have_model="1"):
-    """The command cheat-sheet printed at the end of setup: every `agamemnon`
+    """The command cheat-sheet printed at the end of setup: every `lingling`
     command grouped with a one-line description, so the user drives it directly."""
     port = int(port)
     # Each entry: (command, what it does, key options explained). Grouped by intent,
     # detailed but focused — one block per thing you'd actually want to do.
     groups = [
         ("CHAT & SERVE", [
-            ("agamemnon chat", "talk to Inkling in the terminal (streams the reply + per-turn stats)",
+            ("lingling chat", "talk to Inkling in the terminal (streams the reply + per-turn stats)",
              "profile: balanced | fullspeed | fullquality   ·   or a checkpoint: `chat int4`   ·   --watch: live heatmap"),
-            (f"agamemnon serve --port {port}", "run it as an OpenAI-compatible HTTP API",
+            (f"lingling serve --port {port}", "run it as an OpenAI-compatible HTTP API",
              "point any OpenAI client at http://localhost:%d/v1" % port),
         ]),
         ("RUN A SMALLER / FASTER INKLING", [
-            ("agamemnon chat autotune --size 10", "chat with ~10B active params (sizes the experts first)",
+            ("lingling chat autotune --size 10", "chat with ~10B active params (sizes the experts first)",
              "--size B = ~B billion active (instant) · --target N = size for N tok/s (measured)"),
-            ("agamemnon autotune --target 5", "find the experts/token that hit a speed target on your box",
+            ("lingling autotune --target 5", "find the experts/token that hit a speed target on your box",
              "measured; saved to .aga-tune and auto-applied by chat/serve · --d runs it in the background"),
         ]),
         ("MEASURE & LOOK INSIDE", [
-            ("agamemnon evaluate", "benchmark on your hardware: perplexity + prefill/decode tok/s + latency + expert-I/O",
+            ("lingling evaluate", "benchmark on your hardware: perplexity + prefill/decode tok/s + latency + expert-I/O",
              "--max-tokens N sets the decode length"),
-            ("agamemnon inspect", "visualize the model: neural-net map + thematic per-layer activity + hottest experts",
+            ("lingling inspect", "visualize the model: neural-net map + thematic per-layer activity + hottest experts",
              "--heatmap: full layers×experts grid · --net: map only · --layer L: zoom one layer"),
         ]),
         ("BUILD CHECKPOINTS  (one-time, from the bf16 source)", [
-            ("agamemnon build int4", "the balanced default — ~4x smaller, fast integer kernel",
+            ("lingling build int4", "the balanced default — ~4x smaller, fast integer kernel",
              "add --d to run detached (survives SSH/VPN drop)"),
-            ("agamemnon build int4-fse", "int4 + lossless rANS: ~27% less disk I/O, bit-identical output", ""),
-            ("agamemnon build int2 | mixed", "smaller — fit the expert bank in RAM (mixed = hot int4 / cold int2)",
+            ("lingling build int4-fse", "int4 + lossless rANS: ~27% less disk I/O, bit-identical output", ""),
+            ("lingling build int2 | mixed", "smaller — fit the expert bank in RAM (mixed = hot int4 / cold int2)",
              "also: int8, vq2, auto, and the *-fse variants"),
         ]),
         ("MANAGE", [
-            ("agamemnon models", "list local checkpoints (size + kind; flags incomplete builds)", ""),
-            ("agamemnon rm int4-fse", "delete a checkpoint by name (frees disk; confirms first)", ""),
-            ("agamemnon install / --help", "put agamemnon on PATH · full reference", ""),
+            ("lingling models", "list local checkpoints (size + kind; flags incomplete builds)", ""),
+            ("lingling rm int4-fse", "delete a checkpoint by name (frees disk; confirms first)", ""),
+            ("lingling install / --help", "put lingling on PATH · full reference", ""),
         ]),
     ]
     footer = ("logs are hidden by default (spinner until first token) — add --verbose to show them.  "
               "env knobs: AGA_TOPK=3 (fewer experts) · AGA_SPEC=1 (speculative) · AGA_GPU=1 (offload, CUDA build).")
     if _HAVE_RICH:
         console.print()
-        console.print(Rule(Text(" agamemnon is ready ", style="bold green"), style="green", align="left"))
+        console.print(Rule(Text(" lingling is ready ", style="bold green"), style="green", align="left"))
         console.print(f"  [dim]profiles:[/dim] [bold]fullspeed[/bold] fastest · "
                       f"[bold]balanced[/bold] default · [bold]fullquality[/bold] bf16    "
                       f"[dim]best for your box:[/dim] [bold {GOLD}]{rec}[/bold {GOLD}]")
         if have_model != "1":
             console.print("  [yellow]![/yellow] no model yet — set [bold]AGA_SRC=/path/to/inkling[/bold], "
-                          "then `agamemnon build int4`")
+                          "then `lingling build int4`")
         for title, rows in groups:
             console.print(f"\n  [bold {GOLD}]{title}[/bold {GOLD}]")
             for cmd, desc, opts in rows:
@@ -215,10 +216,10 @@ def cmd_card(model, port, rec="balanced", have_model="1"):
         console.print(f"  [dim]model:[/dim] {model}")
         console.print()
     else:
-        print("\n=== agamemnon is ready — run any of these ===")
+        print("\n=== lingling is ready — run any of these ===")
         print(f"profile: fullspeed | balanced | fullquality   (recommended: {rec})")
         if have_model != "1":
-            print("! no model yet — set AGA_SRC=/path/to/inkling, then: agamemnon build int4")
+            print("! no model yet — set AGA_SRC=/path/to/inkling, then: lingling build int4")
         for title, rows in groups:
             print(f"\n{title}")
             for cmd, desc, opts in rows:
@@ -236,27 +237,27 @@ def cmd_done(fast_dir, port, quality_dir=""):
     quality_dir = quality_dir or fast_dir
     blocks = [
         ("INTERACTIVE CHAT — talk to the model (streams + per-turn timing/throughput)",
-         "agamemnon chat balanced        # or: fullspeed (fastest) / fullquality (best)"),
+         "lingling chat balanced        # or: fullspeed (fastest) / fullquality (best)"),
         ("START THE SERVER (OpenAI-compatible) with a profile",
-         f"agamemnon serve fullspeed --port {port}"),
+         f"lingling serve fullspeed --port {port}"),
         ("query the server",
          f"curl -s http://localhost:{port}/v1/chat/completions "
          f"-H 'Content-Type: application/json' "
          f"-d '{{\"model\":\"inkling\",\"messages\":[{{\"role\":\"user\",\"content\":\"Ciao\"}}]}}'"),
         ("run it in the background instead",
-         f"nohup agamemnon serve balanced --port {port} > aga.log 2>&1 &   # tail -f aga.log"),
+         f"nohup lingling serve balanced --port {port} > aga.log 2>&1 &   # tail -f aga.log"),
         ("one-shot generation from the terminal",
-         f"agamemnon chat balanced   # then type, or:  ./build/aga-run --model {fast_dir} --prompt '…'"),
+         f"lingling chat balanced   # then type, or:  ./build/aga-run --model {fast_dir} --prompt '…'"),
     ]
     if _HAVE_RICH:
         console.print()
-        console.print(Rule(Text(" agamemnon is ready ", style="bold green"), style="green", align="left"))
+        console.print(Rule(Text(" lingling is ready ", style="bold green"), style="green", align="left"))
         for comment, cmd in blocks:
             console.print(f"[dim]# {comment}[/dim]")
             console.print(cmd, highlight=False, soft_wrap=True, markup=False, crop=False)
             console.print()
     else:
-        print("\nagamemnon is ready.\n")
+        print("\nlingling is ready.\n")
         for comment, cmd in blocks:
             print(f"# {comment}\n{cmd}\n")
 

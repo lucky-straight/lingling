@@ -5,7 +5,7 @@
 Please do not open a public issue for a security problem. Report it privately
 through GitHub: open the repository's **Security** tab and choose
 **Report a vulnerability**
-(<https://github.com/tictacguy/Agamemnon/security/advisories/new>).
+(<https://github.com/lucky-straight/lingling/security/advisories/new>).
 
 Include the commit you tested, the steps to reproduce, and what an attacker
 can achieve. Fixes are developed in a private fork of the advisory and
@@ -17,7 +17,7 @@ There are no releases yet. Only the latest commit on `main` receives fixes.
 
 ## Scope
 
-- The HTTP server (`aga-serve`, `agamemnon serve`): every request is untrusted
+- The HTTP server (`aga-serve`, `lingling serve`): every request is untrusted
   input.
 - Model loading: safetensors shards, `config.json`, quantization manifests
   and tokenizer files. Treat model directories from unknown sources as

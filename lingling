@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 #
-# agamemnon — thin launcher around the built binaries.
+# lingling — thin launcher around the built binaries.
 #
-#   agamemnon chat  [--profile fullspeed|balanced|fullquality] [--model DIR] [...]
-#   agamemnon serve [--profile ...] [--model DIR] [--port N] [...]
-#   agamemnon setup
+#   lingling chat  [--profile fullspeed|balanced|fullquality] [--model DIR] [...]
+#   lingling serve [--profile ...] [--model DIR] [--port N] [...]
+#   lingling setup
 #
 # `chat` opens an interactive REPL (streams the reply, prints per-turn timing +
 # throughput). The model checkpoint is resolved from the profile unless --model
@@ -12,7 +12,7 @@
 # quantized checkpoint is built on demand from the bf16 source.
 set -euo pipefail
 # Resolve symlinks so `ROOT` is the repo, not wherever the launcher is symlinked
-# (e.g. /usr/local/bin/agamemnon -> …/Agamemnon/agamemnon).
+# (e.g. /usr/local/bin/lingling -> …/lingling/lingling).
 SOURCE="$0"
 while [ -L "$SOURCE" ]; do
   DIR="$(cd -P "$(dirname "$SOURCE")" && pwd)"
@@ -25,11 +25,11 @@ cd "$ROOT"
 RUN="$ROOT/build/aga-run"
 SERVE="$ROOT/build/aga-serve"
 
-die() { echo "agamemnon: $*" >&2; exit 1; }
+die() { echo "lingling: $*" >&2; exit 1; }
 
 ensure_built() {
   if [ ! -x "$RUN" ] || [ ! -x "$SERVE" ]; then
-    echo "agamemnon: building the engine (first run)..." >&2
+    echo "lingling: building the engine (first run)..." >&2
     # Log the build; surface it only on failure, filtering the harmless CUDA
     # nvlink "Skipping incompatible librt/pthread/dl" device-link warnings.
     local blog="$ROOT/build.log"
@@ -51,7 +51,7 @@ find_bf16() {
 quantize_to() {  # $1=out  $2=dtype  $3=bf16src
   local out="$1" dt="$2" src="$3"
   [ -n "$src" ] && [ -f "$src/config.json" ] || die "need a bf16 checkpoint to quantize (set AGA_SRC or run ./setup.sh)"
-  echo "agamemnon: quantizing $src -> $out ($dt). One-time, streaming; this can take a while." >&2
+  echo "lingling: quantizing $src -> $out ($dt). One-time, streaming; this can take a while." >&2
   "$(PYBIN)" -m pip install -q numpy >/dev/null 2>&1 || true
   "$(PYBIN)" "$ROOT/tools/quantize.py" --src "$src" --out "$out" --dtype "$dt" >&2 || die "quantization failed"
 }
@@ -76,7 +76,7 @@ resolve_any_model() {
   done
 }
 
-# `agamemnon build TARGET` — one command for every checkpoint kind. Progress on
+# `lingling build TARGET` — one command for every checkpoint kind. Progress on
 # stderr; the built model dir is echoed on stdout (so scripts can capture it).
 #   int8 int4 int2 vq2 auto        quantize the experts to that width
 #   int4-fse int8-fse int2-fse     the above, then lossless rANS pack (-27% I/O)
@@ -84,7 +84,7 @@ resolve_any_model() {
 do_build() {
   ensure_built
   local target="${1:-}"; shift || true
-  [ -n "$target" ] || die "usage: agamemnon build <int8|int4|int2|vq2|auto|int4-fse|int8-fse|int2-fse|mixed> [--src DIR] [--prompt TXT] [--d]"
+  [ -n "$target" ] || die "usage: lingling build <int8|int4|int2|vq2|auto|int4-fse|int8-fse|int2-fse|mixed> [--src DIR] [--prompt TXT] [--d]"
   local src="${AGA_SRC:-}" calib="" detach=0
   while [ $# -gt 0 ]; do
     case "$1" in
@@ -103,13 +103,13 @@ do_build() {
     local log="$ROOT/build-${target}.log"
     : > "$log"
     local runner; command -v setsid >/dev/null 2>&1 && runner="setsid" || runner="nohup"
-    AGA_SRC="$src" $runner "$ROOT/agamemnon" build "$target" ${calib:+--prompt "$calib"} \
+    AGA_SRC="$src" $runner "$ROOT/lingling" build "$target" ${calib:+--prompt "$calib"} \
       >"$log" 2>&1 </dev/null &
     local pid=$!
     disown "$pid" 2>/dev/null || true
-    echo "agamemnon: building '$target' in the background (pid $pid) — safe to disconnect." >&2
+    echo "lingling: building '$target' in the background (pid $pid) — safe to disconnect." >&2
     echo "  progress:  tail -f $log" >&2
-    echo "  check:     agamemnon models        (the checkpoint appears when it's done)" >&2
+    echo "  check:     lingling models        (the checkpoint appears when it's done)" >&2
     echo "  stop:      kill $pid" >&2
     return 0
   fi
@@ -120,13 +120,13 @@ do_build() {
       basedir="$(model_dir_for "$base")"
       [ -n "$basedir" ] || die "unknown FSE base '$base' (want int4-fse | int8-fse | int2-fse)"
       if [ ! -f "$basedir/quant.json" ]; then
-        echo "agamemnon: no $base checkpoint yet — building it first." >&2
+        echo "lingling: no $base checkpoint yet — building it first." >&2
         quantize_to "$basedir" "$base" "$src"
       fi
       out="$basedir-fse"
-      echo "agamemnon: FSE-packing $basedir -> $out (lossless, ~27% less disk I/O)..." >&2
+      echo "lingling: FSE-packing $basedir -> $out (lossless, ~27% less disk I/O)..." >&2
       "$ROOT/build/aga-fse-pack" "$basedir" "$out" >&2 || die "fse pack failed"
-      echo "agamemnon: ✓ built $out" >&2
+      echo "lingling: ✓ built $out" >&2
       echo "$out"
       ;;
     mixed)
@@ -134,16 +134,16 @@ do_build() {
       local base out; base="$(resolve_any_model)"
       [ -n "$base" ] || die "mixed needs an existing checkpoint to calibrate on — build int4 first"
       [ -n "$calib" ] || calib="The quick brown fox jumps over the lazy dog. Explain entropy in one paragraph. Write a Python function that returns the nth Fibonacci number. Traduci in italiano: knowledge is power."
-      echo "agamemnon: calibrating expert usage + activation importance on '$base'..." >&2
+      echo "lingling: calibrating expert usage + activation importance on '$base'..." >&2
       "$RUN" --model "$base" --prompt "$calib" --max-tokens 64 \
         --freq-out "$ROOT/expert_freq.json" --imatrix-out "$ROOT/imatrix.json" >&2 2>&1 || \
-        echo "agamemnon: calibration run had warnings, continuing with what was collected." >&2
+        echo "lingling: calibration run had warnings, continuing with what was collected." >&2
       out="$ROOT/models/inkling-mixed"
-      echo "agamemnon: building mixed hot(int4)/cold(int2) checkpoint -> $out..." >&2
+      echo "lingling: building mixed hot(int4)/cold(int2) checkpoint -> $out..." >&2
       "$(PYBIN)" "$ROOT/tools/quantize.py" --src "$src" --out "$out" --mixed \
         --freq "$ROOT/expert_freq.json" --imatrix "$ROOT/imatrix.json" --hi-frac "${AGA_HI_FRAC:-0.15}" >&2 \
         || die "mixed quantization failed"
-      echo "agamemnon: ✓ built $out" >&2
+      echo "lingling: ✓ built $out" >&2
       echo "$out"
       ;;
     int8|int4|int2|vq2|auto)
@@ -155,14 +155,14 @@ do_build() {
           [ -f "$d/quant.json" ] && out="$d"
         done
       fi
-      echo "agamemnon: ✓ built $out" >&2
+      echo "lingling: ✓ built $out" >&2
       echo "$out"
       ;;
     *) die "unknown build target '$target' (try: int4 | int4-fse | int2 | mixed | auto)" ;;
   esac
 }
 
-# `agamemnon models` — list the checkpoints agamemnon can serve, with size + kind.
+# `lingling models` — list the checkpoints lingling can serve, with size + kind.
 do_models() {
   local bf16; bf16="$(find_bf16)"
   echo "checkpoints under $ROOT/models:" >&2
@@ -179,15 +179,15 @@ do_models() {
     fi
     printf '  %-28s %8s   %s\n' "$(basename "$d")" "${sz:-?}" "$kind" >&2
   done
-  [ "$found" = 1 ] || echo "  (no local checkpoints yet — 'agamemnon build int4')" >&2
-  # Flag interrupted builds (leftover .partial dirs) — delete with 'agamemnon rm'.
+  [ "$found" = 1 ] || echo "  (no local checkpoints yet — 'lingling build int4')" >&2
+  # Flag interrupted builds (leftover .partial dirs) — delete with 'lingling rm'.
   for d in "$ROOT"/models/*.partial; do
-    [ -d "$d" ] && printf '  %-28s %8s   %s\n' "$(basename "$d")" "?" "⚠ incomplete build — 'agamemnon rm $(basename "${d%.partial}")'" >&2
+    [ -d "$d" ] && printf '  %-28s %8s   %s\n' "$(basename "$d")" "?" "⚠ incomplete build — 'lingling rm $(basename "${d%.partial}")'" >&2
   done
   if [ -n "$bf16" ] && [ -f "$bf16/config.json" ]; then
     echo "bf16 source: $bf16" >&2
   else
-    echo "bf16 source: not found (set AGA_SRC=DIR, or 'agamemnon setup' to download)" >&2
+    echo "bf16 source: not found (set AGA_SRC=DIR, or 'lingling setup' to download)" >&2
   fi
 }
 
@@ -198,10 +198,10 @@ note_quality() {  # $1 = model dir
   local m="$1"
   [ -f "$m/quant.json" ] || return 0
   if grep -q '"int2"' "$m/quant.json" 2>/dev/null && [ ! -f "$m/hot_map.json" ]; then
-    echo "agamemnon: note — plain int2 (2-bit) is smallest & fastest but LOWEST quality;" >&2
+    echo "lingling: note — plain int2 (2-bit) is smallest & fastest but LOWEST quality;" >&2
     echo "  if replies are incoherent that's the 2-bit cliff, not a bug. Better options at" >&2
-    echo "  similar size: 'agamemnon build mixed' (hot int4 / cold int2, activation-aware)," >&2
-    echo "  or 'agamemnon chat int4' for full quality (slower). Compare: 'agamemnon evaluate'." >&2
+    echo "  similar size: 'lingling build mixed' (hot int4 / cold int2, activation-aware)," >&2
+    echo "  or 'lingling chat int4' for full quality (slower). Compare: 'lingling evaluate'." >&2
   fi
 }
 
@@ -218,11 +218,11 @@ resolve_ckpt() {  # $1 = name | path
   return 1
 }
 
-# `agamemnon rm NAME` — delete a checkpoint under models/ (name or inkling-NAME),
+# `lingling rm NAME` — delete a checkpoint under models/ (name or inkling-NAME),
 # including a leftover .partial from an interrupted build. Confirms unless AGA_YES.
 do_rm() {
   local t="${1:-}"
-  [ -n "$t" ] || die "usage: agamemnon rm <checkpoint>   (e.g. int4-fse; see 'agamemnon models')"
+  [ -n "$t" ] || die "usage: lingling rm <checkpoint>   (e.g. int4-fse; see 'lingling models')"
   local t2="${t//+/-}"   # accept the 'kind' label (int2+fse) as well as the name (int2-fse)
   local dir="" cand
   for cand in "$ROOT/models/$t" "$ROOT/models/inkling-$t" \
@@ -230,15 +230,15 @@ do_rm() {
               "$ROOT/models/$t2.partial" "$ROOT/models/inkling-$t2.partial"; do
     [ -d "$cand" ] && { dir="$cand"; break; }
   done
-  [ -n "$dir" ] || die "no checkpoint '$t' under $ROOT/models (see 'agamemnon models')"
+  [ -n "$dir" ] || die "no checkpoint '$t' under $ROOT/models (see 'lingling models')"
   local sz; sz="$(du -sh "$dir" 2>/dev/null | awk '{print $1}')"
   if [ "${AGA_YES:-0}" != "1" ]; then
-    printf "agamemnon: delete '%s' (%s)? [y/N] " "$dir" "${sz:-?}" >&2
+    printf "lingling: delete '%s' (%s)? [y/N] " "$dir" "${sz:-?}" >&2
     read -r ans </dev/tty || ans=n
-    case "$ans" in y|Y|yes|YES) ;; *) echo "agamemnon: cancelled" >&2; return 0 ;; esac
+    case "$ans" in y|Y|yes|YES) ;; *) echo "lingling: cancelled" >&2; return 0 ;; esac
   fi
   rm -rf "$dir" "$dir.partial"
-  echo "agamemnon: removed $dir" >&2
+  echo "lingling: removed $dir" >&2
 }
 
 # Resolve a model dir for a profile if the user didn't pass --model. Each profile
@@ -275,7 +275,7 @@ resolve_model() {  # $1 = profile
   if [ -n "$bf16" ] && [ -f "$bf16/config.json" ]; then
     local ans="y"
     if [ "${AGA_YES:-0}" != "1" ]; then
-      printf "agamemnon: profile '%s' wants a %s checkpoint (%s) which is missing.\n  Quantize it now from %s? [Y/n] " \
+      printf "lingling: profile '%s' wants a %s checkpoint (%s) which is missing.\n  Quantize it now from %s? [Y/n] " \
         "$profile" "$dt" "$want" "$bf16" >&2
       read -r ans </dev/tty || ans="y"; ans="${ans:-y}"
     fi
@@ -305,7 +305,7 @@ parse_common() {
   done
   [ -n "$MODEL" ] || MODEL="$(resolve_model "$PROFILE")"
   # Apply a saved autotune (active-expert sizing) unless the user set the knobs
-  # explicitly. `agamemnon autotune` (or `chat autotune`) writes $ROOT/.aga-tune.
+  # explicitly. `lingling autotune` (or `chat autotune`) writes $ROOT/.aga-tune.
   if [ -f "$ROOT/.aga-tune" ] && [ -z "${AGA_TOPK:-}" ] && [ -z "${AGA_TOPP:-}" ]; then
     set -a; . "$ROOT/.aga-tune"; set +a
   fi
@@ -329,20 +329,20 @@ apply_autotune_from_rest() {  # uses PROFILE/MODEL
   done
   [ "$want" = 1 ] || return 0
   [ -n "$size" ] || [ -n "$tgt" ] || tgt=5
-  echo "agamemnon: autotune — sizing active experts before we start..." >&2
+  echo "lingling: autotune — sizing active experts before we start..." >&2
   unset AGA_TOPK AGA_TOPP
   AGA_TOPK="" AGA_TOPP="" "$RUN" --model "$MODEL" --profile "$PROFILE" --autotune \
     ${size:+--size "$size"} ${tgt:+--target "$tgt"} --tune-out "$ROOT/.aga-tune" || true
   set -a; [ -f "$ROOT/.aga-tune" ] && . "$ROOT/.aga-tune"; set +a
 }
 
-# Symlink `agamemnon` onto PATH so `agamemnon chat fullspeed` works from anywhere.
+# Symlink `lingling` onto PATH so `lingling chat fullspeed` works from anywhere.
 do_install() {
   local dir
   if [ -w /usr/local/bin ] 2>/dev/null; then dir=/usr/local/bin
   else dir="$HOME/.local/bin"; mkdir -p "$dir"; fi
-  ln -sf "$ROOT/agamemnon" "$dir/agamemnon"
-  echo "installed: $dir/agamemnon -> $ROOT/agamemnon" >&2
+  ln -sf "$ROOT/lingling" "$dir/lingling"
+  echo "installed: $dir/lingling -> $ROOT/lingling" >&2
   case ":$PATH:" in
     *":$dir:"*) : ;;
     *) echo "note: add $dir to your PATH:  echo 'export PATH=\"$dir:\$PATH\"' >> ~/.bashrc" >&2 ;;
@@ -353,24 +353,24 @@ cmd="${1:-}"; shift || true
 case "$cmd" in
   chat)
     ensure_built; parse_common "$@"; apply_autotune_from_rest
-    echo "agamemnon: chat  profile=$PROFILE  model=$MODEL${AGA_TOPK:+  active=top-$AGA_TOPK}" >&2
+    echo "lingling: chat  profile=$PROFILE  model=$MODEL${AGA_TOPK:+  active=top-$AGA_TOPK}" >&2
     note_quality "$MODEL"
     exec "$RUN" --model "$MODEL" --profile "$PROFILE" --chat ${FILTERED_REST[@]+"${FILTERED_REST[@]}"}
     ;;
   serve)
     ensure_built; parse_common "$@"; apply_autotune_from_rest
-    echo "agamemnon: serve profile=$PROFILE  model=$MODEL${AGA_TOPK:+  active=top-$AGA_TOPK}" >&2
+    echo "lingling: serve profile=$PROFILE  model=$MODEL${AGA_TOPK:+  active=top-$AGA_TOPK}" >&2
     note_quality "$MODEL"
     exec "$SERVE" --model "$MODEL" --profile "$PROFILE" ${FILTERED_REST[@]+"${FILTERED_REST[@]}"}
     ;;
   evaluate|eval|bench|benchmark)
     ensure_built; parse_common "$@"
-    echo "agamemnon: evaluate profile=$PROFILE  model=$MODEL" >&2
+    echo "lingling: evaluate profile=$PROFILE  model=$MODEL" >&2
     exec "$RUN" --model "$MODEL" --profile "$PROFILE" --evaluate ${REST[@]+"${REST[@]}"}
     ;;
   doctor|diagnose)
     ensure_built; parse_common "$@"
-    echo "agamemnon: doctor  model=$MODEL  (bounded diagnostic; ~a minute or two)" >&2
+    echo "lingling: doctor  model=$MODEL  (bounded diagnostic; ~a minute or two)" >&2
     exec "$RUN" --model "$MODEL" --profile "$PROFILE" --doctor --verbose ${REST[@]+"${REST[@]}"}
     ;;
   autotune|tune)
@@ -393,11 +393,11 @@ case "$cmd" in
       command -v setsid >/dev/null 2>&1 && runner="setsid" || runner="nohup"
       AGA_TOPK="" AGA_TOPP="" $runner "$RUN" --model "$MODEL" --profile "$PROFILE" --autotune \
         ${SIZE:+--size "$SIZE"} ${TGT:+--target "$TGT"} --tune-out "$ROOT/.aga-tune" >"$log" 2>&1 </dev/null &
-      echo "agamemnon: autotune running in background (pid $!) — safe to disconnect." >&2
+      echo "lingling: autotune running in background (pid $!) — safe to disconnect." >&2
       echo "  progress:  tail -f $log      then chat/serve apply it automatically." >&2
       exit 0
     fi
-    echo "agamemnon: autotune ${SIZE:+size=~${SIZE}B }${TGT:+target=${TGT}tok/s }model=$MODEL" >&2
+    echo "lingling: autotune ${SIZE:+size=~${SIZE}B }${TGT:+target=${TGT}tok/s }model=$MODEL" >&2
     # Measure from full precision (ignore any prior saved tune during the sweep).
     AGA_TOPK="" AGA_TOPP="" exec "$RUN" --model "$MODEL" --profile "$PROFILE" --autotune \
       ${SIZE:+--size "$SIZE"} ${TGT:+--target "$TGT"} --tune-out "$ROOT/.aga-tune"
@@ -424,7 +424,7 @@ case "$cmd" in
     if [ -z "$FREQ" ]; then
       [ -n "$PROMPT" ] || PROMPT="The history of science is the study of how the natural world has been understood. Explain, step by step, why the sky is blue."
       FREQ="$(mktemp "${TMPDIR:-/tmp}/aga-freq.XXXXXX")"  # X's must end the template (macOS)
-      echo "agamemnon: inspect — generating $MAXTOK tokens to sample expert routing" >&2
+      echo "lingling: inspect — generating $MAXTOK tokens to sample expert routing" >&2
       echo "  (decode is I/O-bound on large models, so this can take a minute; progress below)" >&2
       # Show the engine's prefill/decode progress (stderr) so it's clearly working;
       # only the generated text (stdout) is discarded. --freq-out writes at the end.
@@ -451,30 +451,30 @@ case "$cmd" in
     ;;
   ""|-h|--help)
     cat >&2 <<EOF
-agamemnon — run Inkling locally
+lingling — run Inkling locally
 
-  agamemnon chat  [PROFILE] [--model DIR] [--watch]   interactive chat REPL:
+  lingling chat  [PROFILE] [--model DIR] [--watch]   interactive chat REPL:
                   streams the reply + per-turn timing; --watch (or /map) shows the
                   live expert routing heatmap as the conversation evolves.
-  agamemnon serve [PROFILE] [--model DIR] [--port N]   OpenAI-compatible server.
-  agamemnon evaluate [PROFILE] [--max-tokens N]   benchmark on your hardware:
+  lingling serve [PROFILE] [--model DIR] [--port N]   OpenAI-compatible server.
+  lingling evaluate [PROFILE] [--max-tokens N]   benchmark on your hardware:
                   perplexity + prefill/decode tok/s + latency + I/O scorecard.
-  agamemnon autotune [PROFILE] [--target N|--size B] [--d]   size experts/token:
+  lingling autotune [PROFILE] [--target N|--size B] [--d]   size experts/token:
                   --target N tok/s (measured; --d backgrounds it) or --size B for
                   ~B billion active params (instant). Saved to .aga-tune, applied
                   automatically by chat/serve.
-  agamemnon chat autotune [--size B|--target N] [--watch]    size active params,
+  lingling chat autotune [--size B|--target N] [--watch]    size active params,
                   then chat — e.g. `chat autotune --size 10` ≈ an Inkling ~10B.
-  agamemnon inspect [PROFILE] [--prompt T] [--heatmap] [--net] [--layer L]
+  lingling inspect [PROFILE] [--prompt T] [--heatmap] [--net] [--layer L]
                   visualize the model: neural-network map (themed) + per-layer
                   activity + hottest experts; --heatmap adds the full grid,
                   --net shows only the network, --layer L zooms one layer.
-  agamemnon build TARGET      build a checkpoint (see targets below).
-  agamemnon models            list local checkpoints (size + kind).
-  agamemnon rm NAME           delete a checkpoint (e.g. int4-fse; frees disk).
-  agamemnon doctor [NAME]     diagnose speed on this box (disk BW + timed run + verdict).
-  agamemnon setup             interactive wizard (build, get model, quantize).
-  agamemnon install           symlink 'agamemnon' onto your PATH.
+  lingling build TARGET      build a checkpoint (see targets below).
+  lingling models            list local checkpoints (size + kind).
+  lingling rm NAME           delete a checkpoint (e.g. int4-fse; frees disk).
+  lingling doctor [NAME]     diagnose speed on this box (disk BW + timed run + verdict).
+  lingling setup             interactive wizard (build, get model, quantize).
+  lingling install           symlink 'lingling' onto your PATH.
 
 Logs: hidden by default on a terminal (a spinner shows until the first token).
       Add --verbose (or -v) to any command to see the INFO/resource-plan logs;
@@ -482,18 +482,18 @@ Logs: hidden by default on a terminal (a spinner shows until the first token).
 
 PROFILE (positional): fullspeed (int2/mixed, fits RAM, fastest) |
         balanced (int4, prefers FSE, default) | fullquality (bf16, max precision).
-        e.g.  agamemnon chat fullspeed
+        e.g.  lingling chat fullspeed
 
 SCOPE A CHECKPOINT: pass a checkpoint name where a profile goes, or --model NAME,
         to use one specific checkpoint (name = int4 | int4-fse | int2 | mixed | …,
-        a models/ subdir, or a path).  e.g.  agamemnon chat int4      (uses
-        models/inkling-int4)   ·   agamemnon chat --model /path/to/ckpt
+        a models/ subdir, or a path).  e.g.  lingling chat int4      (uses
+        models/inkling-int4)   ·   lingling chat --model /path/to/ckpt
 
 BUILD TARGET:
         int8 | int4 | int2 | vq2 | auto     quantize the experts to that width
         int4-fse | int8-fse | int2-fse      the above + lossless rANS (-27% I/O)
         mixed                               hot int4 / cold int2, activation-aware
-        e.g.  agamemnon build int4-fse
+        e.g.  lingling build int4-fse
         --d   run the build detached (survives SSH/VPN drop; logs to build-<t>.log)
 
 The checkpoint is auto-resolved from the profile; a missing quantized tier is
@@ -503,7 +503,7 @@ TUNING (env): AGA_TOPK=N run fewer routed experts/token (e.g. 3 → ~20B active,
         less disk I/O); AGA_TOPP=p adaptive version; AGA_SPEC=1 enable speculative
         decoding (off by default; only helps I/O-bound + repetitive text),
         AGA_SPEC_K=N its draft length; AGA_URING=1 io_uring async reads (opt-in,
-        best on NVMe). Compare with 'agamemnon evaluate'.
+        best on NVMe). Compare with 'lingling evaluate'.
 EOF
     [ -z "$cmd" ] && exit 1 || exit 0
     ;;

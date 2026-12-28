@@ -314,7 +314,7 @@ def render_summary(cfg, freq):
         console.print(Rule(Text(" summary ", style=f"bold {ACCENT}"), style=ACCENT, align="left"))
         for a, b in rows:
             console.print(f"  [dim]{a:<20}[/dim] [bold]{b}[/bold]")
-        console.print(f"\n  [dim]tip: high hot-tail share → `agamemnon build mixed` keeps the hot "
+        console.print(f"\n  [dim]tip: high hot-tail share → `lingling build mixed` keeps the hot "
                       f"experts int4 and the cold tail int2.[/dim]\n")
     else:
         print("== summary ==")

@@ -1,4 +1,4 @@
-// aga-serve — OpenAI-compatible HTTP API in front of the agamemnon runtime.
+// aga-serve — OpenAI-compatible HTTP API in front of the lingling runtime.
 //
 // Endpoints:
 //   GET  /health                (no token required)
@@ -286,7 +286,7 @@ void handle_models(Server& s, const HttpRequest&, ResponseWriter& rw) {
   Json m = Json::object();
   m["id"] = s.model_id;
   m["object"] = "model";
-  m["owned_by"] = "agamemnon";
+  m["owned_by"] = "lingling";
   Json resp = Json::object();
   resp["object"] = "list";
   resp["data"] = Json::array();
@@ -399,7 +399,7 @@ int main(int argc, char** argv) {
   http.post("/v1/completions",
             [&](const HttpRequest& r, ResponseWriter& rw) { handle_completions(s, r, rw); });
 
-  AGA_INFO("agamemnon serving model '%s'", s.model_id.c_str());
+  AGA_INFO("lingling serving model '%s'", s.model_id.c_str());
   if (!http.listen(host, port)) return 1;
   return 0;
 }

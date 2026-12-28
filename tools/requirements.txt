@@ -1,4 +1,4 @@
-# Conversion-time dependencies only. The agamemnon C++ engine needs NONE of these.
+# Conversion-time dependencies only. The lingling C++ engine needs NONE of these.
 numpy>=1.24
 # setup.sh terminal UI (hero image + styled steps):
 rich>=13.0

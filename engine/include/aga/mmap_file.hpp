@@ -1,6 +1,6 @@
 // mmap_file.hpp — read-only memory-mapped file.
 //
-// This is the backbone of agamemnon's RAM<->SSD tiering: expert weights live on
+// This is the backbone of lingling's RAM<->SSD tiering: expert weights live on
 // disk and are mapped into the address space. The OS page cache transparently
 // keeps hot pages resident in RAM and evicts cold ones back to SSD, which gives
 // us a working two-level (RAM/SSD) hierarchy for free. We add advisory hints
