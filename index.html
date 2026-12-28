@@ -3,14 +3,15 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>agamemnon: run Inkling on a server you can afford</title>
-  <meta name="description" content="agamemnon is an open-source C++ inference engine that serves Inkling, a ~975B-parameter mixture-of-experts model, on one workstation by streaming experts from RAM and disk.">
-  <meta property="og:title" content="agamemnon">
+  <title>lingling: run Inkling on a server you can afford</title>
+  <meta name="description" content="lingling is an open-source C++ inference engine that serves Inkling, a ~975B-parameter mixture-of-experts model, on one workstation by streaming experts from RAM and disk.">
+  <meta property="og:title" content="lingling">
   <meta property="og:description" content="An inference engine that serves Inkling, a ~975B-parameter mixture-of-experts model, on a single workstation.">
   <meta property="og:type" content="website">
-  <meta property="og:url" content="https://tictacguy.github.io/Agamemnon/">
-  <meta property="og:image" content="https://tictacguy.github.io/Agamemnon/logo.png">
+  <meta property="og:url" content="https://lucky-straight.github.io/lingling/">
+  <meta property="og:image" content="https://lucky-straight.github.io/lingling/logo.png">
   <meta name="theme-color" content="#0f1720">
+  <link rel="icon" type="image/svg+xml" href="logo.svg">
   <link rel="icon" type="image/png" href="favicon.png">
   <link rel="stylesheet" href="style.css">
 </head>
@@ -19,16 +20,16 @@
 
   <header class="site-header">
     <div class="wrap bar">
-      <a class="brand" href="./" aria-label="agamemnon home">
-        <img src="favicon.png" alt="" width="28" height="28">
-        <span>agamemnon</span>
+      <a class="brand" href="./" aria-label="lingling home">
+        <img src="logo.svg" alt="" width="28" height="28">
+        <span>lingling</span>
       </a>
       <nav aria-label="Main">
         <ul>
           <li><a href="#how">How it works</a></li>
           <li><a href="#start">Get started</a></li>
           <li><a href="#status">Status</a></li>
-          <li><a href="https://github.com/tictacguy/Agamemnon">GitHub</a></li>
+          <li><a href="https://github.com/lucky-straight/lingling">GitHub</a></li>
         </ul>
       </nav>
     </div>
@@ -41,7 +42,7 @@
           <p class="eyebrow">Open-source inference engine · MIT</p>
           <h1>Run Inkling on a server you can actually afford.</h1>
           <p class="lead">
-            agamemnon is an inference engine built for one model:
+            lingling is an inference engine built for one model:
             <a href="https://huggingface.co/thinkingmachines/Inkling">Inkling</a>,
             a mixture-of-experts model with about 975 billion parameters and about
             41 billion active per token. It serves Inkling with an OpenAI-compatible
@@ -50,13 +51,12 @@
           </p>
           <div class="actions">
             <a class="btn primary" href="#start">Get started</a>
-            <a class="btn" href="https://github.com/tictacguy/Agamemnon">View on GitHub</a>
+            <a class="btn" href="https://github.com/lucky-straight/lingling">View on GitHub</a>
           </div>
         </div>
-        <picture class="hero-art">
-          <source srcset="logo.webp" type="image/webp">
-          <img src="logo.png" alt="agamemnon logo: a low-poly Greek helmet with a blue crest" width="439" height="640">
-        </picture>
+        <div class="hero-art">
+          <img src="logo.svg" alt="lingling logo: a vermilion seal with an ensō brush ring around one centre circle and eight smaller ones, two of them lit" width="320" height="320">
+        </div>
       </div>
     </section>
 
@@ -103,10 +103,10 @@
         <p class="section-lead">Only the experts stream, so only the experts are quantized. Attention, norms and embeddings stay bf16, and codes are dequantized on the fly inside the kernels.</p>
         <ul class="features">
           <li><strong>Picks the width from your RAM.</strong> <code>tools/quantize.py</code> keeps the highest precision whose whole expert set still fits: int8, then int4, then int2.</li>
-          <li><strong>Mixed precision by popularity.</strong> <code>agamemnon build mixed</code> keeps the hot experts at int4 and the cold tail at int2, so quality stays where routing actually goes.</li>
-          <li><strong>Lossless FSE compression.</strong> <code>agamemnon build int4-fse</code> applies an order-0 rANS coder to int4 experts: about 27% fewer bytes read from disk, bit-identical to plain int4.</li>
+          <li><strong>Mixed precision by popularity.</strong> <code>lingling build mixed</code> keeps the hot experts at int4 and the cold tail at int2, so quality stays where routing actually goes.</li>
+          <li><strong>Lossless FSE compression.</strong> <code>lingling build int4-fse</code> applies an order-0 rANS coder to int4 experts: about 27% fewer bytes read from disk, bit-identical to plain int4.</li>
           <li><strong>Activation-aware fitting.</strong> An optional importance matrix makes the low-bit fit aware of real activations, at quantize time only.</li>
-          <li><strong>Fewer active experts, if you want.</strong> <code>AGA_TOPK</code> and <code>AGA_TOPP</code> run fewer experts per token, and <code>agamemnon autotune</code> picks the count for a target size or a target speed on your machine.</li>
+          <li><strong>Fewer active experts, if you want.</strong> <code>AGA_TOPK</code> and <code>AGA_TOPP</code> run fewer experts per token, and <code>lingling autotune</code> picks the count for a target size or a target speed on your machine.</li>
           <li><strong>Speculative decoding, opt-in.</strong> <code>AGA_SPEC=1</code> drafts from the context and verifies in one batched pass. It's exact, and off by default because it only pays off on repetitive text with I/O-bound decode.</li>
         </ul>
       </div>
@@ -115,18 +115,18 @@
     <section id="start">
       <div class="wrap">
         <h2>Get started</h2>
-        <p class="section-lead">One script builds the engine, detects your hardware, recommends a profile and puts <code>agamemnon</code> on your PATH. Run it after every clone or pull.</p>
-        <pre class="code" tabindex="0"><code>git clone https://github.com/tictacguy/Agamemnon.git
-cd Agamemnon
+        <p class="section-lead">One script builds the engine, detects your hardware, recommends a profile and puts <code>lingling</code> on your PATH. Run it after every clone or pull.</p>
+        <pre class="code" tabindex="0"><code>git clone https://github.com/lucky-straight/lingling.git
+cd lingling
 ./setup.sh            # bootstrap, then the command cheat-sheet
 ./setup.sh --yes      # non-interactive: bootstrap and auto-quantize</code></pre>
         <p>From there you drive it from the CLI:</p>
-        <pre class="code" tabindex="0"><code>agamemnon chat balanced        # chat in the terminal
-agamemnon serve balanced --port 8080
-agamemnon evaluate balanced    # perplexity and tok/s on your hardware
-agamemnon inspect balanced     # see which experts do the work
-agamemnon build int4-fse       # lossless rANS on top of int4
-agamemnon models               # list checkpoints</code></pre>
+        <pre class="code" tabindex="0"><code>lingling chat balanced        # chat in the terminal
+lingling serve balanced --port 8080
+lingling evaluate balanced    # perplexity and tok/s on your hardware
+lingling inspect balanced     # see which experts do the work
+lingling build int4-fse       # lossless rANS on top of int4
+lingling models               # list checkpoints</code></pre>
 
         <h3>Pick a profile</h3>
         <div class="table-wrap" tabindex="0" role="region" aria-label="Serving profiles">
@@ -173,10 +173,10 @@ python3 tools/make_tiny_model.py --out models/tiny
           </ul>
           <h3>Read more</h3>
           <ul class="plain links">
-            <li><a href="https://github.com/tictacguy/Agamemnon/blob/main/docs/ARCHITECTURE.md">Architecture</a></li>
-            <li><a href="https://github.com/tictacguy/Agamemnon/blob/main/docs/MODEL_FORMAT.md">Model format</a></li>
-            <li><a href="https://github.com/tictacguy/Agamemnon/blob/main/INKLING.md">Inkling, decoded</a></li>
-            <li><a href="https://github.com/tictacguy/Agamemnon/blob/main/docs/ROADMAP.md">Roadmap</a></li>
+            <li><a href="https://github.com/lucky-straight/lingling/blob/main/docs/ARCHITECTURE.md">Architecture</a></li>
+            <li><a href="https://github.com/lucky-straight/lingling/blob/main/docs/MODEL_FORMAT.md">Model format</a></li>
+            <li><a href="https://github.com/lucky-straight/lingling/blob/main/INKLING.md">Inkling, decoded</a></li>
+            <li><a href="https://github.com/lucky-straight/lingling/blob/main/docs/ROADMAP.md">Roadmap</a></li>
           </ul>
         </div>
       </div>
@@ -185,8 +185,8 @@ python3 tools/make_tiny_model.py --out models/tiny
 
   <footer class="site-footer">
     <div class="wrap bar">
-      <p>agamemnon is released under the <a href="https://github.com/tictacguy/Agamemnon/blob/main/LICENSE">MIT License</a>.</p>
-      <p><a href="https://github.com/tictacguy/Agamemnon">Source on GitHub</a></p>
+      <p>lingling is released under the <a href="https://github.com/lucky-straight/lingling/blob/main/LICENSE">MIT License</a>.</p>
+      <p><a href="https://github.com/lucky-straight/lingling">Source on GitHub</a></p>
     </div>
   </footer>
 </body>
